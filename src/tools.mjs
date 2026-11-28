@@ -21,7 +21,9 @@ import { inspectMedia } from './edit/ffmpegCore.mjs';
 import { validateFilmFile, isFilm } from './film/film.mjs';
 import { loadStoryboard } from './schema/validate.mjs';
 
-const fmtErrors = (errs) => errs.map((e, i) => `${i + 1}. ${e.path || '(file)'}: ${e.message}${e.fix ? ` → FIX: ${e.fix}` : ''}`).join('\n');
+// scenes[3] is scene number 4 for video_storyboard set_scene: say both.
+const scenePath = (p) => String(p || '').replace(/^scenes\[(\d+)\]/, (m, n) => `${m} (scene ${+n + 1})`);
+const fmtErrors = (errs) => errs.map((e, i) => `${i + 1}. ${scenePath(e.path) || '(file)'}: ${e.message}${e.fix ? ` → FIX: ${e.fix}` : ''}`).join('\n');
 const fmtWarn = (w) => w.length ? `\nAuto-corrected / notes:\n${w.slice(0, 12).map(x => `- ${x.path}: ${x.message}`).join('\n')}` : '';
 const needFile = (p) => {
   if (!p) return { ok: false, text: 'Missing parameter "storyboard" (path to storyboard.json).' };
@@ -34,7 +36,7 @@ export const TOOL_DEFS = [
   { name: 'video_templates', description: 'Get the storyboard reference for one kind of video: its scene recipe, templates, fields, characters, voices and a complete example. Call once before writing a storyboard.', parameters: { type: 'object', properties: { type: { type: 'string', enum: ['ad', 'demo', 'explainer', 'story', 'reel', 'howto', 'greeting', 'announcement'], description: 'kind of video: ad, demo (app walkthrough), explainer (teach an idea), story (kids story / cartoon with characters), reel (short vertical), howto (steps), greeting (festival or birthday wishes), announcement' }, platform: { type: 'string', enum: ['youtube', 'youtube-short', 'insta-reel', 'insta-post', 'insta-story', 'whatsapp-status', 'tiktok', 'square', 'linkedin'], description: 'where the video will be posted (optional)' }, look: { type: 'string', enum: ['2d', '3d', 'stickman'], description: '3d for a 3D cartoon (adds the 3D guide); stickman for hand-drawn stick figures in an art style (adds the stickman guide: styles, faces, props)' }, format: { type: 'string', enum: ['countdown', 'facts', 'myth', 'quiz', 'poll', 'chat', 'post', 'beforeafter', 'data', 'documentary', 'news'], description: 'how the video is told: countdown (Top N), facts (rapid-fire), myth (myth vs truth), quiz, poll (would you rather), chat (chat story), post (post story / POV), beforeafter (before and after), data (charts), documentary (map and timeline), news (news update). Adds its recipe and example' } }, required: [] } },
   { name: 'video_validate', description: 'Validate a storyboard JSON file. Returns errors, each with an exact fix.', parameters: { type: 'object', properties: { storyboard: { type: 'string', description: 'path to storyboard.json' } }, required: ['storyboard'] } },
   { name: 'video_preview', description: 'Build the video without rendering and run layout checks. Returns problems with fixes and a contact sheet image of every scene. Run before video_render.', parameters: { type: 'object', properties: { storyboard: { type: 'string', description: 'path to storyboard.json' } }, required: ['storyboard'] } },
-  { name: 'video_render', description: 'Render the final MP4 with voiceover, music and captions. Takes 1-3 minutes.', parameters: { type: 'object', properties: { storyboard: { type: 'string', description: 'path to storyboard.json' }, out: { type: 'string', description: 'optional output .mp4 path' }, fps: { type: 'number', description: 'optional, default 30' } }, required: ['storyboard'] } },
+  { name: 'video_render', description: 'Render the final MP4 with voiceover, music and captions. Takes 1-3 minutes.', parameters: { type: 'object', properties: { draft: { type: 'boolean', description: 'quick look first: 8 frames/s at half size, written to draft.mp4 in a few seconds; then render without draft for the real video' }, storyboard: { type: 'string', description: 'path to storyboard.json' }, out: { type: 'string', description: 'optional output .mp4 path' }, fps: { type: 'number', description: 'optional, default 30' } }, required: ['storyboard'] } },
   { name: 'video_film_render', description: 'Render a long video (film) made of sequences of short shots: { "title", ...storyboard fields, "sequences": [ { "id", "title", "music": { "style" }, "shots": [ <scene with optional "id">, ... ] } ] }. Shots render in parallel and are cached, so changing one shot re-renders only that shot. Also accepts a normal storyboard. Can take several minutes for long films.', parameters: { type: 'object', properties: { film: { type: 'string', description: 'path to film.json (or storyboard.json)' }, workers: { type: 'number', description: 'parallel render workers (default and maximum: 1 on computers with up to 8 CPU threads, 2 on bigger ones, 1 on battery, so the computer does not overheat; OPSCODE_VIDEO_LOAD=full lifts the limit)' }, only: { type: 'array', items: { type: 'string' }, description: 'optional: render only these shot ids' }, force: { type: 'boolean', description: 'ignore the cache and render every shot again' }, out: { type: 'string', description: 'optional output .mp4 path' } }, required: ['film'] } },
   { name: 'video_film_status', description: 'Show a film project: sequences, shots done / failed / not rendered yet, last render. Use it to resume a long render.', parameters: { type: 'object', properties: { film: { type: 'string', description: 'path to film.json' } }, required: ['film'] } },
   { name: 'video_assets', description: 'Manage downloads: the 3D packs used by "look": "3d" (characters 5.8 MB, CC0 by Quaternius; world scenery 2.2 MB, CC0 by Kenney), and the Whisper speech models that hear words for word-by-word captions (whisper-small 240 MB, all languages incl. Hindi; whisper-base 76 MB, English; plus a ~100 MB speech engine on first install). action: list, install (download and verify), remove; optional set (default: both 3D packs). Ask the user before installing a speech model.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['list', 'install', 'remove'] }, set: { type: 'string', enum: ['3d-starter', '3d-world', 'whisper-small', 'whisper-base'] } }, required: ['action'] } },
@@ -149,6 +151,10 @@ export const TOOL_DEFS = [
     },
   },
   { name: 'video_voices', description: 'Voices for narration and characters. status: which voice service is in use (built-in, or ElevenLabs when the user connected it) and credits left. list: ElevenLabs voices to choose from, best match first, filtered by gender, age, language or a search word. test: speak one short line with a voice (costs a few characters).', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'list', 'test'] }, gender: { type: 'string', enum: ['male', 'female'] }, age: { type: 'string', enum: ['kid', 'adult', 'old'] }, language: { type: 'string', description: 'hi or en' }, role: { type: 'string', enum: ['narrator', 'character'] }, search: { type: 'string', description: 'e.g. "deep", "cartoon", "calm"' }, voice: { type: 'string', description: 'test: the voice name' }, text: { type: 'string', description: 'test: what to say (short)' } }, required: [] } },
+  { name: 'video_status', description: 'Where the video projects in this workspace stand, read from the files on disk: each storyboard.json / film.json, whether it is valid, the finished MP4 and the next step. Call it first when the user says continue / resume, after a revert, in a new chat about an earlier video, or whenever you are not sure a file exists. Never claim a file was written or is missing without a tool result.', parameters: { type: 'object', properties: { path: { type: 'string', description: 'optional: a storyboard/film path or a project folder; default: the whole workspace' } }, required: [] } },
+  { name: 'video_defaults', description: 'The user\'s lasting video preferences, kept across chats: channel name, closing line, language, voice, art style, look, platform, music, caption style, notes. action "get" at the start of a new video (use them unless the user asks otherwise); action "set" with values when the user states a lasting preference ("always end with my channel name X"); an empty value removes it.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['get', 'set'] }, values: { type: 'object', properties: { channel: { type: 'string' }, endLine: { type: 'string' }, language: { type: 'string' }, voice: { type: 'string' }, style: { type: 'string' }, look: { type: 'string' }, platform: { type: 'string' }, music: { type: 'string' }, captions: { type: 'string' }, notes: { type: 'string' } } } }, required: ['action'] } },
+  { name: 'video_read_document', description: 'Read a document the user attached for a video: PDF (also scanned PDFs, read with OCR), image (PNG/JPEG with text) or text file. Hindi and English by default. Use it instead of pdftotext, Python or OCR commands. Results are cached, so reading again is instant.', parameters: { type: 'object', properties: { path: { type: 'string', description: 'the file' }, pages: { type: 'string', description: 'optional pages, e.g. "1-3,5"' }, languages: { type: 'array', items: { type: 'string' }, description: 'OCR languages, default ["hi","en"]' } }, required: ['path'] } },
+  { name: 'video_storyboard', description: 'Write and change the storyboard in small steps (long write_file calls get cut off). action "start": fields = top-level settings (title, type, platform, voice, cast, look, art, music, captions); it is saved as video/<name>/storyboard.json. action "add_scenes": scenes = 1-4 scene objects, appended in order (or after scene number "after"). action "set_scene": scene = number (1 = first), fields = only the fields to change (null removes one; replace: true replaces the whole scene). action "remove_scene": scene = number. action "set": change top-level settings. action "show": outline of all scenes. action "to_film": turn a storyboard with more than 16 scenes into film.json.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['start', 'add_scenes', 'set_scene', 'remove_scene', 'set', 'show', 'to_film'] }, path: { type: 'string', description: 'the storyboard file or project folder (start: optional; the project is named from the title)' }, fields: { type: 'object', description: 'start/set: top-level settings; set_scene: fields of that scene' }, scenes: { type: 'array', items: { type: 'object' }, description: 'add_scenes: 1-4 scenes' }, scene: { type: 'number', description: 'set_scene/remove_scene: scene number, 1 = first' }, after: { type: 'number', description: 'add_scenes: insert after this scene number (0 = at the start); default: at the end' }, replace: { type: 'boolean' }, overwrite: { type: 'boolean', description: 'start: replace an existing storyboard' } }, required: ['action'] } },
   ...HF_TOOL_DEFS,
 ];
 
@@ -200,6 +206,31 @@ export async function runTool(name, params = {}, { cwd = process.cwd(), onProgre
   if (name === 'video_voices') { const { runVoicesTool } = await import('./audio/voices-tool.mjs'); return runVoicesTool(params, { cwd }); }
   const abs = (p) => (p ? path.resolve(cwd, String(p)) : p);
   switch (name) {
+    case 'video_read_document': {
+      const { readDocument, documentText } = await import('./input/readDocument.mjs');
+      try {
+        const r = await readDocument(abs(params.path), { pages: params.pages, langs: Array.isArray(params.languages) && params.languages.length ? params.languages : undefined, onProgress });
+        return { ok: true, text: documentText(r), data: { file: r.file, method: r.method, pages: r.pages.length, textFile: r.textFile, chars: r.chars } };
+      } catch (e) { return { ok: false, text: `Could not read the document: ${e.message}${e.fix ? `\nFIX: ${e.fix}` : ''}` }; }
+    }
+
+    case 'video_storyboard': {
+      const { storyboardTool } = await import('./project/storyboard.mjs');
+      return storyboardTool(params, { cwd });
+    }
+
+    case 'video_status': {
+      const { projectStatus, statusText } = await import('./project/status.mjs');
+      const rows = projectStatus(cwd, params.path);
+      return { ok: true, text: statusText(rows, cwd, params.path), data: { projects: rows } };
+    }
+
+    case 'video_defaults': {
+      const { loadDefaults, saveDefaults, defaultsText } = await import('./project/defaults.mjs');
+      const d = params.action === 'set' ? saveDefaults(params.values || {}) : loadDefaults();
+      return { ok: true, text: (params.action === 'set' ? 'Saved. ' : '') + defaultsText(d), data: d };
+    }
+
     case 'video_templates':
       return { ok: true, text: templatesDoc(params.type, params.platform, params.look, params.format), data: { type: resolveType(params.type), example: /^(stick|line[ -]?art)/i.test(String(params.look || '')) ? STICK_EXAMPLE : resolveType(params.type) === 'story' ? (/3d|cgi|pixar/i.test(String(params.look || '')) ? STORY_EXAMPLE_3D : STORY_EXAMPLE) : EXAMPLE } };
 
@@ -212,8 +243,12 @@ export async function runTool(name, params = {}, { cwd = process.cwd(), onProgre
         return { ok: false, text: `Film has ${f.errors.length} error(s). Fix each one, then call video_validate again:\n${fmtErrors(f.errors)}${fmtWarn(f.warnings)}`, data: { errors: f.errors, warnings: f.warnings } };
       }
       const v = validateFile(file);
+      // Values the validator repaired (e.g. "rate": 5 -> "+5%", a hex skin colour -> "light") are saved,
+      // so later edits and renders see the corrected file.
+      const fixed = (v.warnings || []).filter(w => w.autoFixed);
+      if (fixed.length && v.storyboard) { try { fs.writeFileSync(file, JSON.stringify(v.storyboard, null, 2) + '\n'); } catch { /* read-only: the fixes still apply when rendering */ } }
       if (v.ok) return { ok: true, text: `Storyboard is valid (${v.storyboard.scenes.length} scenes, format ${v.storyboard.format}). Next: call video_preview.${fmtWarn(v.warnings)}`, data: { warnings: v.warnings } };
-      return { ok: false, text: `Storyboard has ${v.errors.length} error(s). Fix each one with edit_file, then call video_validate again:\n${fmtErrors(v.errors)}${fmtWarn(v.warnings)}`, data: { errors: v.errors, warnings: v.warnings } };
+      return { ok: false, text: `Storyboard has ${v.errors.length} error(s). Fix each one with video_storyboard (set_scene with the scene number, or set for settings), then call video_validate again:\n${fmtErrors(v.errors)}${fmtWarn(v.warnings)}`, data: { errors: v.errors, warnings: v.warnings } };
     }
 
     case 'video_preview': {
@@ -224,8 +259,8 @@ export async function runTool(name, params = {}, { cwd = process.cwd(), onProgre
       const r = await runCheck({ build: p.build, storyboard: p.storyboard, outDir: p.outDir });
       const lines = r.issues.map((i, k) => `${k + 1}. [${i.severity}] scene ${i.scene} (${i.template}): ${i.message} → FIX: ${i.fix}`);
       const head = r.errors ? `Found ${r.errors} layout error(s) and ${r.warnings} warning(s). Fix the errors, then call video_preview again.`
-        : r.warnings ? `No layout errors. ${r.warnings} warning(s) you may fix. When happy, call video_render.`
-        : 'Layout looks clean. Next: call video_render.';
+        : r.warnings ? `No layout errors. ${r.warnings} warning(s) you may fix. When happy, call video_render with draft: true for a quick look (about 15 s), show it, then video_render for the real video.`
+        : 'Layout looks clean. Next: video_render with draft: true for a quick look (about 15 s), show it to the user, then video_render for the real video.';
       return {
         ok: r.ok,
         text: `${head}\nEstimated length: ${Math.round(r.duration)} s (final length follows the voice).\nPreview page: ${p.build.file}\nContact sheet: ${r.contactSheet}${lines.length ? '\n' + lines.join('\n') : ''}`,
@@ -238,10 +273,20 @@ export async function runTool(name, params = {}, { cwd = process.cwd(), onProgre
     case 'video_render': {
       const file = abs(params.storyboard); const miss = needFile(file); if (miss) return miss;
       try {
-        const r = await render(file, { out: abs(params.out), fps: params.fps ? Number(params.fps) : undefined, workers: params.workers ? Number(params.workers) : undefined, onProgress });
+        const r = await render(file, { out: abs(params.out), fps: params.fps ? Number(params.fps) : undefined, workers: params.workers ? Number(params.workers) : undefined, draft: !!params.draft, onProgress });
+        if (!r.file || !fs.existsSync(r.file) || fs.statSync(r.file).size < 1024) return { ok: false, text: `Render finished but the video file is missing or empty: ${r.file}. Call video_render again.` };
+        // Saved defaults (channel name, closing line) the video does not contain: say so, once, so the agent offers the fix.
+        let defaultsNote = '';
+        try {
+          const { loadDefaults } = await import('./project/defaults.mjs');
+          const d = loadDefaults();
+          const text = fs.readFileSync(file, 'utf8');
+          const missing = ['channel', 'endLine'].filter(k => d[k] && !text.includes(d[k]));
+          if (missing.length && !params.draft) defaultsNote = `\nNot in this video yet: ${missing.map(k => `${k === 'channel' ? 'your channel name' : 'your closing line'} "${d[k]}"`).join(' and ')}. Offer to add it to the last scene.`;
+        } catch { /* no defaults */ }
         return {
           ok: true,
-          text: `Video rendered: ${r.file}\n${r.width}×${r.height} ${r.format}${r.platform ? ` for ${r.platform}` : ''}, ${r.duration.toFixed(1)} s, ${r.sizeMB} MB, voice: ${r.voice}, music: ${r.music}, captions: ${r.captions}. Took ${r.seconds} s.${speedText(r)}\nPoster frame: ${r.poster}${extrasText(r.extras)}${r.lengthNote ? `\nNote: ${r.lengthNote}` : ''}${r.captionTiming ? `\nCaption timing: ${r.captionTiming}` : ''}\nTell the user where the file is${r.extras && Object.keys(r.extras).length ? ' and list the extra files' : ''}.`,
+          text: `Video rendered: ${r.file}\n${r.width}×${r.height} ${r.format}${r.platform ? ` for ${r.platform}` : ''}, ${r.duration.toFixed(1)} s, ${r.sizeMB} MB, voice: ${r.voice}, music: ${r.music}, captions: ${r.captions}. Took ${r.seconds} s.${r.draft ? ' This is a DRAFT (8 frames/s, half size) to check the look: show it to the user and render without draft for the real video.' : ''}${r.reusedSegments ? ` Resumed: reused ${r.reusedSegments} part(s) finished by an earlier render.` : ''}${speedText(r)}\nPoster frame: ${r.poster}${extrasText(r.extras)}${r.lengthNote ? `\nNote: ${r.lengthNote}` : ''}${r.captionTiming ? `\nCaption timing: ${r.captionTiming}` : ''}\nTell the user where the file is${r.extras && Object.keys(r.extras).length ? ' and list the extra files' : ''}.${defaultsNote}`,
           image: r.poster ? imageData(r.poster) : undefined,
           imageFile: r.poster || undefined,
           data: r,

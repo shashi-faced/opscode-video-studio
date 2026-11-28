@@ -1,5 +1,6 @@
 // Full pipeline: prepare -> audio -> frame-stepped capture piped into ffmpeg.
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -87,7 +88,7 @@ export function sceneAt(timeline, t) {
 
 const loadNotes = (budget, pacer) => [...budget.notes, ...(pacer.stats.pauses ? [`paused ${pacer.stats.pausedSeconds} s in ${pacer.stats.pauses} break(s) to let the computer cool down (hottest: ${pacer.stats.peak?.sensor} ${pacer.stats.peak?.temp} °C)`] : [])];
 
-export async function render(storyboardFile, { out, fps, workers, onProgress = () => {}, voice = 'auto' } = {}) {
+export async function render(storyboardFile, { out, fps, workers, onProgress = () => {}, voice = 'auto', draft = false } = {}) {
   const t0 = Date.now();
   const ffmpeg = findFfmpeg();
   if (!ffmpeg) throw new UserError('ffmpeg was not found.', 'run video_doctor with install=true');
@@ -96,13 +97,15 @@ export async function render(storyboardFile, { out, fps, workers, onProgress = (
   const p = await prepare(storyboardFile, { voice, onProgress, synthesize });
   const { storyboard, timeline, build, outDir, baseDir } = p;
   fps = fps || storyboard.fps || 30;
+  // Draft: a quick look before the full render (8 frames/s, half size, fast encode, draft.mp4).
+  if (draft) fps = Math.min(8, fps);
 
   onProgress({ stage: 'music', style: storyboard.music?.file ? 'file' : storyboard.music?.style });
   const music = buildMusic(storyboard, timeline, baseDir, path);
   const audioFile = path.join(p.buildDir, 'audio.wav');
   const audio = mixToWav({ storyboard, timeline, voices: p.voices, music, file: audioFile });
 
-  const outFile = path.resolve(out || path.join(outDir, `${slug(storyboard.title)}.mp4`));
+  const outFile = path.resolve(out || path.join(outDir, draft ? 'draft.mp4' : `${slug(storyboard.title)}.mp4`));
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   const frames = Math.ceil(timeline.duration * fps);
 
@@ -118,6 +121,7 @@ export async function render(storyboardFile, { out, fps, workers, onProgress = (
   const budget = renderBudget({ requested: workers ? Math.min(8, workers) : undefined, wanted });
   let nWorkers = budget.workers;
   if (splitParts || frames < fps * 8) nWorkers = 1;
+  let reused = 0;
   // Encoder threads: the budget was split over budget.workers; one worker may use all of it.
   const threads = budget.threads > 0 ? budget.threads * Math.max(1, Math.floor(budget.workers / nWorkers)) : 0;
   lowerPriority();
@@ -148,11 +152,13 @@ export async function render(storyboardFile, { out, fps, workers, onProgress = (
   const stats = { composed: 0, overlays: 0, screenshots: 0 };
   const addStats = (st) => { for (const k in stats) stats[k] += st[k] || 0; };
 
-  if (nWorkers === 1) {
+  if (splitParts || draft) {
+    // Platform parts (long videos cut into several posts) need key frames at exact times: one encode.
     const args = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-'];
     if (audio.hasAudio) args.push('-i', audio.file, '-map', '0:v', '-map', '1:a', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k');
     if (splitParts) args.push('-force_key_frames', `expr:gte(t,n_forced*${plat.splitSec})`);
-    args.push('-c:v', 'libx264', '-preset', 'medium', '-crf', '18', ...threadArgs(threads), '-pix_fmt', 'yuv420p', '-r', String(fps), '-t', String(timeline.duration), '-movflags', '+faststart', outFile);
+    if (draft) args.push('-vf', 'scale=trunc(iw/4)*2:trunc(ih/4)*2');
+    args.push('-c:v', 'libx264', '-preset', draft ? 'ultrafast' : 'medium', '-crf', draft ? '30' : '18', ...threadArgs(threads), '-pix_fmt', 'yuv420p', '-r', String(fps), '-t', String(timeline.duration), '-movflags', '+faststart', outFile);
     const enc = encoder(args);
     const sess = await openBuild(build.file, build.stage, { gpu, lowres });
     try {
@@ -173,41 +179,62 @@ export async function render(storyboardFile, { out, fps, workers, onProgress = (
     onProgress({ stage: 'encode' });
     await enc.done;
   } else {
-    // Parallel: each worker renders a contiguous chunk into its own segment; segments are joined
-    // without re-encoding and the sound is added once.
-    const per = Math.ceil(frames / nWorkers);
-    const chunks = Array.from({ length: nWorkers }, (_, w) => [w * per, Math.min(frames, (w + 1) * per)]).filter(([a, b]) => b > a);
-    let done = 0;
-    const segs = await Promise.all(chunks.map(async ([a, b], w) => {
-      const seg = path.join(p.buildDir, `chunk-${w}.mp4`);
-      const enc = encoder(['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-', '-an',
-        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', ...threadArgs(threads), '-pix_fmt', 'yuv420p', '-r', String(fps), '-frames:v', String(b - a), seg]);
+    // Segments of about 10 s, each its own file, named by a hash of what is drawn. A render that
+    // stops (crash, power cut, closed app) reuses the finished segments next time; workers take
+    // segments from a shared queue. Segments are joined without re-encoding and the sound is added once.
+    const segFrames = Math.max(fps * 4, Math.round(fps * (Number(process.env.OPSCODE_VIDEO_SEGMENT_SEC) || 10)));
+    const key = crypto.createHash('sha256').update(fs.readFileSync(build.file)).update(JSON.stringify({ stage: build.stage, fps, lowres, segFrames })).digest('hex').slice(0, 16);
+    const segRoot = path.join(p.buildDir, 'segments');
+    const segDir = path.join(segRoot, key);
+    try { for (const d of fs.readdirSync(segRoot)) if (d !== key) fs.rmSync(path.join(segRoot, d), { recursive: true, force: true }); } catch { /* none yet */ }
+    fs.mkdirSync(segDir, { recursive: true });
+    const segs = [];
+    for (let a = 0, i = 0; a < frames; a += segFrames, i++) segs.push({ i, a, b: Math.min(frames, a + segFrames), file: path.join(segDir, `seg-${String(i).padStart(4, '0')}.mp4`) });
+    const isDone = (sg) => fs.existsSync(`${sg.file}.done`) && fs.existsSync(sg.file);
+    const todo = segs.filter((sg) => !isDone(sg));
+    reused = segs.length - todo.length;
+    const posterFile = path.join(outDir, 'poster.jpg');
+    if (reused && fs.existsSync(posterFile)) poster = posterFile;
+    let done = segs.filter(isDone).reduce((n, sg) => n + (sg.b - sg.a), 0);
+    if (reused) onProgress({ stage: 'resume', reusedSegments: reused, segments: segs.length, done, total: frames });
+    const preset = nWorkers === 1 ? 'medium' : 'veryfast';
+    const workersUsed = Math.max(1, Math.min(nWorkers, todo.length));
+    let next = 0;
+    await Promise.all(Array.from({ length: todo.length ? workersUsed : 0 }, async () => {
       const browser = await launchBrowser({ gpu });
+      let sess = null;
       try {
-        const sess = await openBuild(build.file, build.stage, { shared: browser, gpu, lowres });
-        try {
-          for (let f = a; f < b; f++) {
-            const ms = (f * 1000) / fps;
-            await pacer.pace();
-            const buf = await sess.grab(ms, 92);
-            await enc.write(buf);
-            if (w === 0 && !poster && ms >= posterAt) { poster = path.join(outDir, 'poster.jpg'); fs.writeFileSync(poster, buf); }
-            if (++done % 30 === 0 || done === frames) onProgress({ stage: 'frames', done, total: frames, workers: chunks.length, scenes: timeline.scenes.length });
-          }
-        } finally { addStats(sess.stats); await sess.close(); }
+        sess = await openBuild(build.file, build.stage, { shared: browser, gpu, lowres });
+        while (next < todo.length) {
+          const sg = todo[next++];
+          const tmp = `${sg.file}.part.mp4`;
+          const enc = encoder(['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-', '-an',
+            '-c:v', 'libx264', '-preset', preset, '-crf', '18', ...threadArgs(threads), '-pix_fmt', 'yuv420p', '-r', String(fps), '-frames:v', String(sg.b - sg.a), tmp]);
+          try {
+            for (let f = sg.a; f < sg.b; f++) {
+              const ms = (f * 1000) / fps;
+              await pacer.pace();
+              const buf = await sess.grab(ms, 92);
+              await enc.write(buf);
+              if (!poster && ms >= posterAt) { poster = posterFile; fs.writeFileSync(poster, buf); }
+              if (++done % 30 === 0 || done === frames) onProgress({ stage: 'frames', done, total: frames, workers: workersUsed, scene: sceneAt(timeline, ms / 1000), scenes: timeline.scenes.length });
+            }
+          } finally { enc.ff.stdin.end(); }
+          await enc.done;
+          fs.renameSync(tmp, sg.file);
+          fs.writeFileSync(`${sg.file}.done`, '');
+        }
       } finally {
-        enc.ff.stdin.end();
+        if (sess) { addStats(sess.stats); await sess.close().catch(() => {}); }
         await browser.close().catch(() => {});
       }
-      await enc.done;
-      return seg;
     }));
     // Cover frame (screenshot without the caption), from a fresh page.
     const sess = await openBuild(build.file, build.stage, { gpu, lowres });
     try { await grabCover(sess); } finally { await sess.close(); }
     onProgress({ stage: 'encode' });
-    const list = path.join(p.buildDir, 'chunks.txt');
-    fs.writeFileSync(list, segs.map(f => `file '${f.replace(/'/g, "'\\''")}'`).join('\n') + '\n');
+    const list = path.join(segDir, 'segments.txt');
+    fs.writeFileSync(list, segs.map(sg => `file '${sg.file.replace(/'/g, "'\\''")}'`).join('\n') + '\n');
     const args = ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list];
     if (audio.hasAudio) args.push('-i', audio.file, '-map', '0:v', '-map', '1:a', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k');
     args.push('-c:v', 'copy', '-t', String(timeline.duration), '-movflags', '+faststart', outFile);
@@ -216,11 +243,11 @@ export async function render(storyboardFile, { out, fps, workers, onProgress = (
   }
   const size = fs.statSync(outFile).size;
   let extras = {};
-  try { extras = writeExtras({ ffmpeg, storyboard, timeline, outFile, outDir, coverFrame, stage: build.stage }); }
+  if (!draft) try { extras = writeExtras({ ffmpeg, storyboard, timeline, outFile, outDir, coverFrame, stage: build.stage }); }
   catch (e) { extras = { error: `extra files failed: ${e.message}` }; }
   // Subtitle files (YouTube, Instagram uploads): the same caption chunks as the video.
   try {
-    const subs = writeSubtitles(outFile.replace(/\.mp4$/i, ''), timeline.scenes.flatMap(sc => sc.captions), { maxChars: /^(9:16|4:5)$/.test(storyboard.format || '') ? MAX_CHARS.tall : MAX_CHARS.wide });
+    const subs = draft ? {} : writeSubtitles(outFile.replace(/\.mp4$/i, ''), timeline.scenes.flatMap(sc => sc.captions), { maxChars: /^(9:16|4:5)$/.test(storyboard.format || '') ? MAX_CHARS.tall : MAX_CHARS.wide });
     if (subs.srt) Object.assign(extras, { srt: subs.srt, vtt: subs.vtt });
   } catch (e) { extras.subtitlesError = e.message; }
   const lengthNote = plat?.maxSec && timeline.duration > plat.maxSec ? `${Math.round(timeline.duration)} s is longer than ${plat.label} allows (${plat.maxSec} s)`
@@ -236,8 +263,8 @@ export async function render(storyboardFile, { out, fps, workers, onProgress = (
     captions: storyboard.captions ? storyboard.captions.style : 'off',
     extras,
     ...(lengthNote ? { lengthNote } : {}),
-    width: build.stage.width,
-    height: build.stage.height,
+    width: draft ? Math.round(build.stage.width / 2) : build.stage.width,
+    height: draft ? Math.round(build.stage.height / 2) : build.stage.height,
     sizeMB: +(size / 1048576).toFixed(2),
     voice: p.voiceNote ? p.voiceNote : (p.voices.some(Boolean) ? (p.voices.voiceSummary || storyboard.voice.voice) : 'none'),
     music: storyboard.music?.file ? 'file' : storyboard.music?.style,
@@ -245,6 +272,8 @@ export async function render(storyboardFile, { out, fps, workers, onProgress = (
     scenes: timeline.scenes.map(s => ({ template: s.template, start: s.start, duration: s.duration })),
     warnings: p.warnings,
     workers: nWorkers,
+    draft,
+    reusedSegments: reused,
     encoderThreads: threads || 'auto',
     ...(loadNotes(budget, pacer).length ? { loadNotes: loadNotes(budget, pacer) } : {}),
     cooling: pacer.stats,

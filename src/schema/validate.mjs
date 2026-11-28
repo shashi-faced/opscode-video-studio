@@ -468,8 +468,74 @@ export function normalise(input, warnings) {
   return sb;
 }
 
-function checkField(spec, value, p, errors, warnings, ctx) {
+// Small models often get the type or spelling of a value slightly wrong ("rate": 5, "skin": "#f2c9a0",
+// "background": "Forest"). Such values are repaired (and noted) instead of failing validation.
+const editDistance = (a, b) => {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+};
+const SKIN_BY_LIGHTNESS = [[0.75, 'light'], [0.6, 'medium'], [0.42, 'tan'], [0, 'dark']];
+function nearestEnum(values, value) {
+  if (typeof value === 'number' && values.includes(String(value))) return String(value);
+  if (typeof value !== 'string') return undefined;
+  const v = value.trim().toLowerCase().replace(/[\s_]+/g, '-');
+  const exact = values.find(x => String(x).toLowerCase() === v);
+  if (exact !== undefined) return exact;
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value.trim());
+  if (hex && ['light', 'medium', 'tan', 'dark'].every(x => values.includes(x))) {
+    const h = hex[1].length === 3 ? hex[1].replace(/./g, c => c + c) : hex[1];
+    const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+    const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    return SKIN_BY_LIGHTNESS.find(([t]) => L >= t)[1];
+  }
+  let best, bestD = Infinity;
+  for (const x of values) { const dd = editDistance(v, String(x)); if (dd < bestD) { bestD = dd; best = x; } }
+  // Typos only (one wrong letter in short words, two in long ones); other names stay errors.
+  return v.length >= 4 && bestD <= (v.length >= 9 ? 2 : 1) ? best : undefined;
+}
+
+/** A corrected value for a near-miss, or undefined when it cannot be repaired safely. */
+export function repairValue(spec, value) {
+  switch (spec.type) {
+    case 'str':
+      // Speaking rates are written "+5%": a bare number becomes that.
+      if (typeof value === 'number' && /%/.test(spec.doc || '')) return `${value >= 0 ? '+' : ''}${value}%`;
+      return typeof value === 'number' || typeof value === 'boolean' ? String(value) : undefined;
+    case 'num': {
+      const n = typeof value === 'string' && /^\s*-?\d+(\.\d+)?\s*%?\s*$/.test(value) ? parseFloat(value) : value;
+      if (typeof n !== 'number' || Number.isNaN(n)) return undefined;
+      // Only numbers written as text; an out-of-range number needs a real decision (e.g. a quiz answer).
+      return n !== value && n >= (spec.min ?? -Infinity) && n <= (spec.max ?? Infinity) ? n : undefined;
+    }
+    case 'bool': {
+      if (typeof value !== 'string' && typeof value !== 'number') return undefined;
+      const v = String(value).trim().toLowerCase();
+      return ['true', 'yes', '1', 'on'].includes(v) ? true : ['false', 'no', '0', 'off'].includes(v) ? false : undefined;
+    }
+    case 'enum': { const e = nearestEnum(spec.values, value); return e !== undefined && e !== value ? e : undefined; }
+    case 'color': {
+      if (typeof value !== 'string') return undefined;
+      const v = value.trim();
+      if (/^[0-9a-f]{6}$|^[0-9a-f]{3}$/i.test(v)) return `#${v}`;
+      return undefined;
+    }
+    case 'list': return value != null && !Array.isArray(value) && spec.of && spec.of.type !== 'list' ? [value] : undefined;
+    default: return undefined;
+  }
+}
+
+function checkField(spec, value, p, errors, warnings, ctx, set) {
   const err = (message, fix) => errors.push({ path: p, message, fix });
+  if (set) {
+    const fixed = repairValue(spec, value);
+    if (fixed !== undefined) {
+      set(fixed);
+      warnings.push({ path: p, message: `${JSON.stringify(value)} corrected to ${JSON.stringify(fixed)}`, autoFixed: true });
+      value = fixed;
+    }
+  }
   switch (spec.type) {
     case 'str':
       if (typeof value !== 'string') return err(`must be text`, `write it as a string in quotes`);
@@ -504,14 +570,14 @@ function checkField(spec, value, p, errors, warnings, ctx) {
       if (!Array.isArray(value)) return err('must be a list', 'use [ ... ]');
       if (spec.min && value.length < spec.min) return err(`has ${value.length} items, needs at least ${spec.min}`, `add items`);
       if (spec.max && value.length > spec.max) return err(`has ${value.length} items, limit is ${spec.max}`, `keep only the ${spec.max} most important`);
-      if (spec.of) value.forEach((v, i) => checkField(spec.of, v, `${p}[${i}]`, errors, warnings, ctx));
+      if (spec.of) value.forEach((v, i) => checkField(spec.of, v, `${p}[${i}]`, errors, warnings, ctx, (x) => { value[i] = x; }));
       return;
     }
     case 'obj': {
       if (!isObj(value)) return err('must be an object', 'use { ... }');
       for (const [k, fs2] of Object.entries(spec.fields)) {
         if (value[k] === undefined) { if (fs2.required) err(`missing "${k}"`, `add "${k}"`); continue; }
-        checkField(fs2, value[k], `${p}.${k}`, errors, warnings, ctx);
+        checkField(fs2, value[k], `${p}.${k}`, errors, warnings, ctx, (x) => { value[k] = x; });
       }
       for (const k of Object.keys(value)) if (!(k in spec.fields)) warnings.push({ path: `${p}.${k}`, message: `unknown field "${k}" ignored` });
       return;
@@ -530,7 +596,7 @@ export function validate(input, { baseDir = process.cwd(), limits = {} } = {}) {
     if (k === 'scenes') continue;
     if (k === 'captions' && sb[k] === false) continue;
     if (k === 'platform' && !PLATFORM_IDS.includes(sb[k])) { errors.push({ path: 'platform', message: `unknown platform "${sb[k]}"`, fix: `use one of: ${PLATFORM_IDS.join(', ')}` }); continue; }
-    checkField(k === 'cast' && limits.cast ? { ...spec, max: limits.cast } : spec, sb[k], k, errors, warnings, ctx);
+    checkField(k === 'cast' && limits.cast ? { ...spec, max: limits.cast } : spec, sb[k], k, errors, warnings, ctx, (x) => { sb[k] = x; });
   }
   for (const k of Object.keys(sb)) if (!(k in TOP_FIELDS)) warnings.push({ path: k, message: `unknown field "${k}" ignored` });
   // A design given as text that did not resolve: say which names exist (instead of "must be an object").
@@ -556,7 +622,7 @@ export function validate(input, { baseDir = process.cwd(), limits = {} } = {}) {
       for (const [k, spec] of Object.entries(fields)) {
         if (s[k] === undefined) { if (spec.required) errors.push({ path: `${p}.${k}`, message: `template "${s.template}" needs "${k}"`, fix: `add "${k}"${spec.doc ? ` (${spec.doc})` : ''}` }); continue; }
         if (k === 'mascot' && s[k] === 'none') continue;
-        checkField(spec, s[k], `${p}.${k}`, errors, warnings, ctx);
+        checkField(spec, s[k], `${p}.${k}`, errors, warnings, ctx, (x) => { s[k] = x; });
       }
       for (const k of Object.keys(s)) if (!(k in fields)) warnings.push({ path: `${p}.${k}`, message: `field "${k}" is not used by template "${s.template}"; ignored` });
       if (s.template === 'chart' || s.template === 'map') dataChecks(s, p, errors, warnings);
