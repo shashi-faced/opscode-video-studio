@@ -3,6 +3,7 @@
 //   const t = await transcribe('clip.mp4', { language: 'auto', quality: 'balanced', onProgress });
 //   t.words  // [{ text, start, end }] in seconds from the start of the file
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { HOME_DIR } from '../deps/locate.mjs';
@@ -10,6 +11,7 @@ import { readPcm, loudness, ASR_SR, HOP } from './audio.mjs';
 import { loadTransformers, runtimeVersion } from './runtime.mjs';
 import { MODEL_DIR, QUALITY, modelInfo, modelReady } from './models.mjs';
 import { measureShift, guard, tidy, applyShift, segmentsOf } from './clean.mjs';
+import { renderBudget, lowerPriority, thermalPacer } from '../render/load.mjs';
 
 export const ENGINE = 'transformers';
 const CLEAN_VERSION = 2;                 // bump when the clean-up rules change (old cache entries are ignored)
@@ -40,15 +42,27 @@ async function pipelineFor(id) {
     tf.env.localModelPath = MODEL_DIR + path.sep;
     tf.env.allowRemoteModels = false;
     tf.env.allowLocalModels = true;
-    return { tf, asr: await tf.pipeline('automatic-speech-recognition', modelInfo(id).repo, { dtype: 'q8', device: 'cpu' }) };
+    // onnxruntime uses every core by default: 70 s of that took a laptop's board sensor to 96 °C before
+    // a draft render (eval 2026-12-06). Same thread cap and priority as rendering (none in full mode).
+    lowerPriority();
+    // Listening is one long computation per clip, so frame-style pauses cannot cool it down: on an 8-thread
+    // laptop even 2 threads took the board sensor from 59 to 84 °C in 6 s. One thread there; the render
+    // budget on bigger machines. OPSCODE_VIDEO_ASR_THREADS overrides.
+    const { threads: budget } = renderBudget();
+    const ncpu = (typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length) || 1;
+    const threads = Number(process.env.OPSCODE_VIDEO_ASR_THREADS) || (budget > 0 ? (ncpu <= 8 ? 1 : budget) : 0);
+    const session_options = threads > 0 ? { intraOpNumThreads: threads, interOpNumThreads: 1 } : {};
+    return { tf, asr: await tf.pipeline('automatic-speech-recognition', modelInfo(id).repo, { dtype: 'q8', device: 'cpu', session_options }) };
   })();
   pipes.set(id, p);
   p.catch(() => pipes.delete(id));
   return p;
 }
 
-// One listening job at a time per process: the model already uses every CPU core.
+// One listening job at a time per process, and a pause when the computer is hot (as between frames).
 let queue = Promise.resolve();
+let pacer = null;
+export const paceListening = () => (pacer ||= thermalPacer()).pace();
 const serial = (fn) => { const run = queue.then(fn, fn); queue = run.catch(() => {}); return run; };
 
 /** Free loaded models (about 1–2 GB of memory each). */
@@ -90,7 +104,7 @@ async function hear({ asr }, pcm, language) {
  * @param opts.cache     reuse an earlier result for the same audio (default true)
  * @returns Transcript { engine, model, revision, language, languageDetected, duration, shift, words, segments, dropped, notes }
  */
-export function transcribe(input, opts = {}) { return serial(() => transcribeNow(input, opts)); }
+export function transcribe(input, opts = {}) { return serial(async () => { await paceListening(); return transcribeNow(input, opts); }); }
 
 async function transcribeNow(input, { language = 'auto', quality = 'balanced', keep = [], cache = true, onProgress = () => {} } = {}) {
   let id = QUALITY[quality] || (modelInfo(quality) && quality);
@@ -133,6 +147,7 @@ async function transcribeNow(input, { language = 'auto', quality = 'balanced', k
   for (let k = 0; k < windows; k++) {
     const s = k * step, e = Math.min(duration, s + WINDOW);
     const cutLo = k === 0 ? -Infinity : s + OVERLAP / 2, cutHi = k === windows - 1 ? Infinity : e - OVERLAP / 2;
+    if (k) await paceListening();
     const ws = await hear(p, pcm.subarray(Math.round(s * ASR_SR), Math.round(e * ASR_SR)), code);
     for (const w of ws) { const t = w.start + s; if (t >= cutLo && t < cutHi) raw.push({ text: w.text, start: t, end: w.end + s }); }
     onProgress({ stage: 'listen', done: Math.round(e), total: Math.round(duration) });

@@ -27,7 +27,7 @@ const fmtErrors = (errs) => errs.map((e, i) => `${i + 1}. ${scenePath(e.path) ||
 const fmtWarn = (w) => w.length ? `\nAuto-corrected / notes:\n${w.slice(0, 12).map(x => `- ${x.path}: ${x.message}`).join('\n')}` : '';
 const needFile = (p) => {
   if (!p) return { ok: false, text: 'Missing parameter "storyboard" (path to storyboard.json).' };
-  if (!fs.existsSync(p)) return { ok: false, text: `File not found: ${p}. Write the storyboard with write_file first.` };
+  if (!fs.existsSync(p)) return { ok: false, text: `File not found: ${p}. Start the storyboard with video_storyboard (action "start") first.` };
   return null;
 };
 const imageData = (file) => fs.existsSync(file) ? `data:image/jpeg;base64,${fs.readFileSync(file).toString('base64')}` : undefined;

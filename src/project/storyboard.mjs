@@ -39,9 +39,26 @@ export function projectFile(cwd, given, title, kind = 'storyboard') {
   return path.join(path.resolve(cwd), 'video', slug(title), fileName);
 }
 
-/** The storyboard file named by `path` (a file, a project folder or a project name). */
+/** The most recently changed video/<name>/storyboard.json (or film.json) under cwd, or null. */
+export function latestStoryboard(cwd) {
+  const root = path.join(path.resolve(cwd), 'video');
+  let best = null;
+  let names;
+  try { names = fs.readdirSync(root); } catch { return null; }
+  for (const n of names) {
+    for (const f of ['storyboard.json', 'film.json']) {
+      const p = path.join(root, n, f);
+      let st; try { st = fs.statSync(p); } catch { continue; }
+      if (!best || st.mtimeMs > best.t) best = { p, t: st.mtimeMs };
+    }
+  }
+  return best?.p || null;
+}
+
+/** The storyboard file named by `path` (a file, a project folder or a project name). No path: the
+ *  newest project in this folder (models often leave the path out after "start"). */
 export function findStoryboard(cwd, given) {
-  if (!given) return null;
+  if (!given) return latestStoryboard(cwd);
   const abs = path.resolve(cwd, String(given));
   const tries = /\.json$/i.test(abs) ? [abs] : [path.join(abs, 'storyboard.json'), path.join(abs, 'film.json'), path.join(cwd, 'video', String(given), 'storyboard.json'), path.join(cwd, 'video', String(given), 'film.json')];
   return tries.find((f) => fs.existsSync(f)) || null;
@@ -74,7 +91,16 @@ const fmt = (errs) => errs.map((e, i) => `${i + 1}. ${e.path}: ${e.message}${e.f
  * action: start | add_scenes | set_scene | remove_scene | set | show | to_film
  * Returns { ok, text, data }.
  */
+/** Models sometimes send a list or object as JSON text ("scenes": "[{...}]"): read it. */
+function asJson(v) {
+  if (typeof v !== 'string') return v;
+  const t = v.trim();
+  if (!/^[[{]/.test(t)) return v;
+  try { return JSON.parse(t); } catch { return v; }
+}
+
 export function storyboardTool(params = {}, { cwd = process.cwd() } = {}) {
+  params = { ...params, fields: asJson(params.fields), scenes: asJson(params.scenes) };
   const action = params.action || 'show';
   if (action === 'start') {
     const fields = isObj(params.fields) ? params.fields : {};

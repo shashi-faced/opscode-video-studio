@@ -83,3 +83,16 @@ test('repairs: types, rates, skin colours, typos; real choices stay errors', () 
   assert.equal(r.storyboard.voice.rate, '-6%');
   assert.ok(r.warnings.some((w) => w.autoFixed));
 });
+
+test('after "start" the path can be left out, and scenes sent as JSON text are read (eval 2026-12-06)', () => {
+  const cwd = ws();
+  const r = storyboardTool({ action: 'start', fields: { ...top, title: 'वामन अवतार' } }, { cwd });
+  assert.equal(r.ok, true);
+  const a = storyboardTool({ action: 'add_scenes', scenes: JSON.stringify([scene(1), scene(2)]) }, { cwd });
+  assert.equal(a.ok, true, a.text);
+  assert.match(a.text, /now has 2 scene/);
+  const s = storyboardTool({ action: 'set_scene', scene: 2, fields: '{"narration":"नई पंक्ति।"}' }, { cwd });
+  assert.equal(s.ok, true, s.text);
+  assert.equal(JSON.parse(fs.readFileSync(r.data.file, 'utf8')).scenes[1].narration, 'नई पंक्ति।');
+  assert.equal(storyboardTool({ action: 'show' }, { cwd: ws() }).ok, false, 'an empty folder still says none was found');
+});

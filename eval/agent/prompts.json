@@ -1,0 +1,15 @@
+{
+  "about": "Agent eval for 0.21.0 (plan 08, run in the real Opscode app). Send each request in a NEW Video Studio chat, in order (some are follow-ups in the same chat). Then run: node eval/agent/score.mjs --since <YYYY-MM-DDTHH:MM>",
+  "prompts": [
+    { "id": "katha-hi", "chat": 1, "text": "वामन अवतार की कहानी पर 60 सेकंड की हिंदी रील बनाओ, YouTube Shorts के लिए।", "checks": ["video_storyboard used, no write_file of a storyboard", "storyboard in video/<name>/", "validate passes in ≤3 rounds", "draft or render made"] },
+    { "id": "edit-scene", "chat": 1, "followUp": true, "text": "तीसरे सीन की लाइन बदलो: \"राजा बलि ने हँसकर तीन पग भूमि दे दी।\" और आवाज़ थोड़ी धीमी करो।", "checks": ["set_scene with scene 3 (not edit_file)", "rate given as a % string or auto-fixed"] },
+    { "id": "final-render", "chat": 1, "followUp": true, "text": "ठीक है, अब पूरा वीडियो बनाओ।", "checks": ["video_render without draft", "mp4 exists"] },
+    { "id": "long-film", "chat": 2, "text": "Make a 3-minute cartoon of Hanuman's leap to Lanka for YouTube, about 20 scenes, Hindi narration.", "checks": ["scenes added 4 at a time", "to_film used once past 16 scenes", "film validates"] },
+    { "id": "bakery-reel", "chat": 3, "text": "30 second Instagram reel for my bakery 'Mitti Cakes' in Pune: 20% off all Diwali hampers till 10 Nov. Upbeat music.", "checks": ["platform instagram-reel / 9:16", "validate passes", "draft first"] },
+    { "id": "explainer", "chat": 4, "text": "Explain compound interest in 45 seconds, whiteboard style, English.", "checks": ["look stickman + whiteboard style", "video_templates called once"] },
+    { "id": "captions-only", "chat": 5, "text": "Make a 1:1 Instagram post video with no voice, only big captions: 5 tips to sleep better.", "checks": ["voice none", "format 1:1", "validate passes"] },
+    { "id": "defaults", "chat": 6, "text": "Remember: my channel is KathopNisad and every video should end with 'जय श्री कृष्ण'. Then make a 30 second reel on Krishna and Sudama.", "checks": ["video_defaults save", "end line in the last scene", "render note absent"] },
+    { "id": "continue", "chat": 7, "text": "Continue my last video.", "checks": ["video_status called first", "picks the latest project, does not start a new one"] },
+    { "id": "youtube-intro", "chat": 8, "text": "Make a 10 second YouTube channel intro for 'KathopNisad' with a logo reveal feel.", "checks": ["short storyboard", "validate passes", "render"] }
+  ]
+}

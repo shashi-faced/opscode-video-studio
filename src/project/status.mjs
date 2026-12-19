@@ -69,7 +69,7 @@ export function projectStatus(cwd, target) {
 
 export function statusText(rows, cwd, target) {
   if (!rows.length) {
-    return `No storyboard.json or film.json found ${target ? `at ${target}` : `in ${cwd} (looked in ./video/<name>/, ./<name>/ and here)`}. Nothing has been written yet: write video/<name>/storyboard.json with write_file, then call video_validate.`;
+    return `No storyboard.json or film.json found ${target ? `at ${target}` : `in ${cwd} (looked in ./video/<name>/, ./<name>/ and here)`}. Nothing has been written yet: start one with video_storyboard (action "start", then "add_scenes" 4 at a time), then call video_validate.`;
   }
   return rows.map((r, i) => `${i + 1}. ${r.title ? `"${r.title}" ` : ''}${r.kind}: ${r.file}\n   ${r.scenes} ${r.kind === 'film' ? 'shots' : 'scenes'}, changed ${r.changed}, ${r.valid ? 'valid' : `NOT valid (${r.errors.join('; ')})`}${r.videos.length ? `\n   video: ${r.videos[0].file} (${r.videos[0].sizeMB} MB)` : ''}\n   Next: ${r.next}`).join('\n')
     + (rows.length > 1 ? '\nThe first one is the most recent: continue with it unless the user means another.' : '');

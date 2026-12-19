@@ -536,3 +536,16 @@ Findings:
 - **Delivery tags** such as `[laughs]` are acted on by the v3 and v4 models and removed everywhere else (captions, bubbles, built-in voices).
 - Clips are cached; a failure falls back to the built-in voices with a note. Without a key nothing changes.
 - **Checked:** 14 tests against a fake ElevenLabs API with real audio; suite 171/171. **Not yet run with a real key.**
+
+## Agent eval in the real app (plan 08), set up 2026-12-05
+- **How:** `eval/agent/prompts.json` has 10 requests (Hindi katha, a scene edit by number, a final render, a 20-scene film, a reel, an explainer, captions only, saved defaults, "continue", a channel intro). They are sent in new Video Studio chats in Opscode; `node eval/agent/score.mjs --since <time>` then scores the saved chats (tool calls, how the storyboard was written, validate rounds, auto-fixes, drafts, renders, failed calls).
+- **Baseline, before 0.21.0** (5 chats, 16–22 Nov, free models):
+
+| | Result |
+| --- | --- |
+| Storyboard written with write_file / edit_file | 5 of 5 chats (63 file writes, 10 failed) |
+| Tool calls per chat | 8, 9, 24, 55, 84 (≤10 in 40%) |
+| Validate rounds | 1–9 |
+| Render ok | 5 of 5 (in the end) |
+
+- **0.21.0 results:** not yet run.
