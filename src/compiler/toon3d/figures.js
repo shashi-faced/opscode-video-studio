@@ -216,7 +216,7 @@ function buildHead(sp, R, main) {
     if (sp.female) { const lash = new THREE.Mesh(BOX(0.05, 0.007, 0.01), flat(dark)); lash.position.set(0.006 * s, er * 1.05, er * 0.4); lash.rotation.z = -0.25 * s; eg.add(lash); }
   }
   const bw = sp.female ? 0.06 : 0.072, bh = sp.female ? 0.011 : 0.02;
-  for (const s of [1, -1]) { const b = part(BOX(bw, bh, 0.02), sp.browColor || (A ? 0x3a2414 : dark), { ol: false }); b.position.set(ex * s, ey + (A?.wide ? 0.06 : 0.07), A ? (A.wide ? 0.1 : 0.148) : 0.153); head.add(b); R.brows.push({ b, s, y0: b.position.y }); }
+  for (const s of [1, -1]) { const b = part(BOX(bw, bh, 0.02), sp.browColor || (A ? 0x3a2414 : dark), { ol: false }); b.position.set(ex * s, ey + (A?.wide ? 0.06 : 0.07), A ? (A.wide ? 0.1 : 0.148) : 0.153); if (!A) b.rotation.y = 0.42 * s; head.add(b); R.brows.push({ b, s, y0: b.position.y }); }
   if (kind === "human") { const nose = part(S(0.018), skin, { thick: 0.004 }); nose.scale.set(0.9, 1.15, 1); nose.position.set(0, -0.025, 0.168); head.add(nose); }
   if (kind === "monkey") for (const s of [1, -1]) { const n = new THREE.Mesh(S(0.009, 8, 6), flat(0x3a2018)); n.position.set(0.016 * s, -0.05, 0.225); head.add(n); }
   // mouth

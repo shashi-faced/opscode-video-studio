@@ -62,7 +62,7 @@ function blend(P, Q, w) {
 }
 function blinkAt(t, id) { const per = 3.1 + hash(id.length) * 1.5, off = hash(id.charCodeAt(0) + id.length * 3) * per, u = (t + off) % per; return u < 0.14 ? Math.sin((u / 0.14) * Math.PI) : 0; }
 // Brow angle and height per mood.
-const BROWS = { calm: [0, 0], happy: [0.15, 0.006], angry: [-0.45, -0.012], sad: [0.4, -0.004], crying: [0.48, -0.002], surprised: [0, 0.018], proud: [0.1, 0.01], pain: [0.35, -0.006], sleepy: [0, -0.004], worried: [0.34, 0.008] };
+const BROWS = { calm: [0, 0], happy: [-0.1, 0.012], angry: [-0.45, -0.012], sad: [0.4, -0.004], crying: [0.48, -0.002], surprised: [0, 0.018], proud: [0.1, 0.01], pain: [0.35, -0.006], sleepy: [0, -0.004], worried: [0.34, 0.008] };
 const FROWN = new Set(['sad', 'crying', 'angry', 'pain', 'worried']);
 
 /** S: scene plan, t: seconds from the scene start, T: seconds from the video start (idle motion runs across cuts). */
@@ -220,7 +220,7 @@ const post = quad(new THREE.ShaderMaterial({ vertexShader: VERT, depthTest: fals
     float r = ray > 0.0 ? rays(q) * ray : 0.0; float g = glow > 0.0 ? glow * smoothstep(0.62, 0.0, length((q - vec2(0.5, 0.56)) * vec2(1.0, 0.62/max(asp, 0.5)))) : 0.0;
     c.rgb += rayC * (r * 0.42 + g * 0.34);
     float gr = h2(gl_FragCoord.xy + floor(time * 12.0) * 17.0) - 0.5; over(c, vec3(step(0.0, gr)), abs(gr) * 0.075);
-    if (flash > 0.0) over(c, vec3(0.88, 0.92, 1.0), flash);
+    if (flash > 0.0) c.rgb = c.rgb * (1.0 + flash * 1.5) + vec3(0.16, 0.18, 0.24) * flash;
     gl_FragColor = c; }` }));
 
 // Particles: one point cloud; each effect moves its points as a function of time.
