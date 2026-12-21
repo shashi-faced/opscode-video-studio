@@ -121,6 +121,19 @@ Add `"look": "3d"` to a story to draw its story and dialogue scenes as a 3D cart
 
 The plan for richer assets, lip-sync and camera work is in [plans/12-3d](plans/12-3d/00-overview.md).
 
+## 3D Cartoon style
+
+`"look": "3d-cartoon"` makes a story video with outlined 3D cartoon characters on painted backdrops, vertical by default. "Make a 3D cartoon video about X" is enough; the agent gets its own guide from `video_templates` with look `3d-cartoon`. Example: [3d-cartoon-hindi.json](examples/3d-cartoon-hindi.json).
+
+- **Characters** are built in code from a sheet (`"toon"` on a cast member: skin, hair, headwear, beard, clothes, jewellery, things in the hands, build, age, resting mood). Every cast kind already has a costume, so the sheet only says what differs. People of any era, animals, birds, robots, gods; many heads only when asked for (`"heads": 10`).
+- **Acting:** 49 poses, 10 moods, walking in and out, hugs, sitting and lying, blinking, and mouths that follow the loudness of the voice. `"acts"` say what the others do meanwhile.
+- **Auto-director:** wide, medium, close, low and reaction shots from the real voice timings, always on whoever speaks. A name card (`"role"`) shows only while its character stays on screen.
+- **Backdrops**, in this order: your own picture (`"backdropImage"`), a picture painted by SDXL-Turbo on this computer, or the place drawn in code (26 places, day, sunset, night).
+  - The painter is optional and nothing is downloaded for it: it is used when Python has `torch` and `diffusers`, the model `stabilityai/sdxl-turbo` is in the Hugging Face cache, and about 14 GB of memory is free. It paints four candidates per place and keeps the best (`"backdropPick": 2` takes another). On a laptop CPU a place takes about 5 minutes, once; pictures are cached.
+  - `"backdrops": "drawn"` turns it off for a video, `OPSCODE_VIDEO_BACKDROPS=drawn` for all. `OPSCODE_VIDEO_PYTHON` picks the Python.
+  - SDXL-Turbo has its own licence from Stability AI; check it before commercial use.
+- **Thumbnail:** `"thumbnail": { "headline", "line2", "tag" }` puts big words on a rendered frame and writes `-thumbnail.jpg`.
+
 ## Long videos (films)
 
 For anything longer than about 2 minutes, write a **film** instead of a storyboard: the same top fields plus `sequences`, each a list of short **shots** (a shot is a normal scene of 3–8 s, with an optional `id`).
@@ -199,6 +212,7 @@ src/qa/               layout checks + contact sheet
 src/deps/             locate Chrome/ffmpeg, doctor
 src/edit/             editing any video file: trim, concat, mix, reframe, inspect, gif
 src/art/              stickman art styles, props (icons)
+src/toon/             3D Cartoon style: character sheets, auto-director, backdrops, guide (renderer: src/compiler/toon3d/)
 examples/             reel.json (9:16), ad.json (16:9), free-model-diwali.json
 plans/                design and phase plans
 ```

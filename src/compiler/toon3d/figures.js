@@ -378,7 +378,7 @@ export function makeChar(sp) {
   if (sp.tiger) for (let i = 0; i < 10; i++) { const st = new THREE.Mesh(BOX(0.018, 0.07, 0.01), flat(0x2a1608)); const a = (i - 4.5) * 0.55; st.position.set(Math.sin(a) * (hw + 0.008), -0.06 - (i % 3) * 0.05, Math.cos(a) * (hw + 0.008)); st.rotation.y = a; st.rotation.z = 0.3; hips.add(st); }
   if ((sp.drape || fem) && !mod) { const r0 = fem ? 0.25 : 0.27; const dr = part(LATHE([[r0, -0.66], [r0 - 0.02, -0.5], [r0 - 0.05, -0.3], [hw + 0.012, -0.08], [hw + 0.004, 0.06]], 40), cloth, { side: "d" }); hips.add(dr);
     const dh = part(new THREE.TorusGeometry(r0 - 0.002, 0.014, 8, 40), hem); dh.rotation.x = Math.PI / 2; dh.position.y = -0.655; hips.add(dh);
-    if (fem) { const pl = part(BOX(0.12, 0.5, 0.02), sp.pallu || cloth); pl.position.set(-0.06, -0.33, r0 - 0.035); pl.rotation.set(0.08, 0, 0.05); hips.add(pl); } }
+    }
   if (mod ? sp.sash || mod !== "dress" : !fem || sp.sash) { const sash = part(new THREE.TorusGeometry(hw - 0.01, mod && !sp.sash ? 0.012 : 0.02, 10, 32), sp.sash || (mod ? 0x3a2a20 : GOLD)); sash.rotation.x = Math.PI / 2; sash.position.y = 0.04; hips.add(sash); }
 
   const spine = new THREE.Group(); spine.position.y = 0.04; hips.add(spine); R.spine = spine;

@@ -2,6 +2,7 @@
 // free local SDXL-Turbo model (only if Python already has it; nothing is downloaded), or the code-drawn place.
 // The painter makes four candidates per place and keeps the best one; all four stay in the cache for "backdropPick".
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
@@ -14,6 +15,8 @@ import { positivePrompt } from './schema.mjs';
 const PY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'paint_backdrop.py');
 export const BACKDROP_DIR = path.join(HOME_DIR, 'cache', 'backdrops');
 const CANDIDATES = 4;
+/** The model needs about this much free memory; with less it would push the computer into swapping. */
+const NEED_GB = 14;
 
 /** What stands in each place. Only things that are there: the model draws whatever is named, even after "no". */
 const PLACE_WORDS = {
@@ -66,6 +69,8 @@ export async function prepareBackdrops(sb, { baseDir, paint = true, onProgress =
   if (!paint) return { files, note: null };
   const p = painterReady();
   if (!p.ok) return { files, note: sb.backdrops === 'painted' ? `backdrops drawn in code: the local painter is not available (${p.why})` : null };
+  const free = os.freemem() / 2 ** 30;
+  if (free < NEED_GB && !process.env.OPSCODE_VIDEO_PAINT_ANYWAY) return { files, note: `backdrops drawn in code: painting needs about ${NEED_GB} GB of free memory and ${free.toFixed(0)} GB is free; close other apps and render again for painted ones` };
   fs.mkdirSync(BACKDROP_DIR, { recursive: true });
   const uniq = [...new Map(jobs.map((j) => [j.id, j])).values()];
   onProgress({ stage: 'backdrops', done: 0, total: uniq.length });

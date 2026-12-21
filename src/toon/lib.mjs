@@ -95,7 +95,7 @@ export function toSpec(c) {
   if (t.shoes) s.shoes = int(t.shoes);
   if (t.trim) { s.hem = int(t.trim); s.trim = int(t.trim); }
   for (const k of ['sash', 'cape', 'tie', 'apron', 'backpack']) if (t[k]) s[k] = int(t[k]);
-  if (t.shawl) s.uttariya = int(t.shawl);
+  if (t.shawl) s.uttariya = int(t.shawl); else if (['kurta', 'robe', 'armour'].includes(t.top)) delete s.uttariya;   // the kind's own shoulder cloth would poke through
   if (t.jewellery) s.jewel = t.jewellery.map((j) => JEWEL[j] || j);
   if (t.holds) { s.props = { ...(s.props || {}) }; for (const [k, h] of [['right', 'R'], ['left', 'L']]) if (t.holds[k] === 'none') delete s.props[h]; else if (t.holds[k]) s.props[h] = t.holds[k]; }
   if (t.age === 'child') { s.child = true; s.scale = t.size ?? 0.78; } else if (t.age === 'teen') { s.child = false; s.scale = 0.9; } else if (t.age === 'adult' && s.child) { s.child = false; s.scale = 1; } else if (t.age === 'old') { s.old = true; if (!t.hairColor && !c.hair) s.hairColor = GREY; if (s.beard && !t.beardColor) s.beard = GREY; if (s.mustache && !t.beardColor) s.mustache = GREY; }

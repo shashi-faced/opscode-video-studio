@@ -105,5 +105,6 @@ ${S}.thumb .tn-thumb{display:flex;position:absolute;inset:0;z-index:20;flex-dire
 ${S} .tn-thumb .a{font-weight:900;font-size:${U(12.6)};line-height:1.08;color:#ffd24a;text-shadow:0 ${U(0.75)} 0 #6a1a00,0 0 ${U(4.6)} #ff8c00cc;text-wrap:balance}${S} .tn-thumb.long .a{font-size:${U(10.2)}}${S} .tn-thumb mark{background:none;color:#fff}
 ${S} .tn-thumb .l2{color:#fff;font-size:.84em;text-shadow:0 ${U(0.65)} 0 #000,0 0 ${U(3.7)} #000000e6}
 ${S} .tn-thumb .b{margin-top:${U(3)};font-weight:900;font-size:${U(6.6)};color:#fff;text-shadow:0 ${U(0.45)} 0 #000}${S} .tn-thumb .b span{display:inline-block;background:#b01010;padding:${U(0.4)} ${U(2.8)} ${U(1.1)};border-radius:${U(1.8)};border:${U(0.37)} solid #ffd24a}
-${S}.f-16x9.thumb .tn-thumb,${S}.f-1x1.thumb .tn-thumb{padding-bottom:4%}${S}.f-16x9 .tn-thumb .a{font-size:${U(11)}}${S}.f-16x9 .tn-thumb .b{margin-top:${U(1.6)};font-size:${U(5)}}
+${S}.f-16x9.thumb canvas{transform:translateX(20%) scale(1.4)}${S}.f-16x9.thumb .tn-thumb{right:44%;justify-content:center;padding:0 0 0 4%;background:linear-gradient(90deg,#000000d9 55%,transparent)}${S}.f-16x9 .tn-thumb .a{font-size:${U(11)}}${S}.f-16x9 .tn-thumb .b{margin-top:${U(2.4)};font-size:${U(5.4)}}
+${S}.f-1x1.thumb:not(.f-4x5) canvas{transform:translateY(-6%) scale(1.12)}${S}.f-1x1.thumb:not(.f-4x5) .tn-thumb{padding-bottom:3%}${S}.f-1x1:not(.f-4x5) .tn-thumb .a{font-size:${U(9)}}${S}.f-1x1:not(.f-4x5) .tn-thumb .b{margin-top:${U(1.2)};font-size:${U(4.4)}}
 `;

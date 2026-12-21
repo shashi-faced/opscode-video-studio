@@ -7,7 +7,7 @@ Optional: used only when torch, diffusers and the model are already installed. C
 The model ignores negative wording at guidance 0, so prompts only say what is there. Several seeds are painted and the
 calmest usable one is kept: enough contrast and colour, a clear ground area, and little busy detail in the middle
 (where the characters stand; people and signs the model sometimes adds show up there as fine detail)."""
-import glob, importlib.util, json, os, sys, zlib
+import gc, glob, importlib.util, json, os, sys, zlib
 
 MODEL = "stabilityai/sdxl-turbo"
 STYLE = "3d animated film background matte painting, pixar style environment, cinematic lighting, highly detailed, wide angle, "
@@ -50,11 +50,15 @@ def main():
     if gpu:
         pipe.to("cuda")
     pipe.set_progress_bar_config(disable=True)
-    for j in job["jobs"]:
+    # Read all prompts first, then drop the text models: painting itself needs 3 GB less that way.
+    words = [pipe.encode_prompt(STYLE + j["prompt"], device=pipe.device, num_images_per_prompt=1, do_classifier_free_guidance=False) for j in job["jobs"]]
+    pipe.text_encoder = pipe.text_encoder_2 = None
+    gc.collect()
+    for j, (emb, _, pooled, _) in zip(job["jobs"], words):
         best = None
         for k in range(1, job["candidates"] + 1):
             seed = zlib.crc32(f"{j['id']}|{k}".encode()) % 100000
-            im = pipe(prompt=STYLE + j["prompt"], num_inference_steps=2, guidance_scale=0.0, width=job["width"], height=job["height"],
+            im = pipe(prompt_embeds=emb, pooled_prompt_embeds=pooled, num_inference_steps=2, guidance_scale=0.0, width=job["width"], height=job["height"],
                       generator=torch.Generator().manual_seed(seed)).images[0]
             s = score(im)
             im.filter(ImageFilter.UnsharpMask(radius=2, percent=50, threshold=2)).save(os.path.join(job["dir"], f"{j['id']}-{k}.jpg"), quality=93)
