@@ -8,7 +8,8 @@
   const capEl = stage.querySelector('.cap span');
   const bars = [...stage.querySelectorAll('.prog i')];
   let cur = -1, lastCap = null;
-  const popCaps = stage.classList.contains('cap-pop');
+  const toon = stage.classList.contains('st-3d-cartoon');
+  const popCaps = stage.classList.contains('cap-pop') || toon;
 
   // Numbers that count (plan 18 M4): data-cu="t:value|t:value" in seconds from the scene start.
   const counters = sceneEls.map((el) => [...el.querySelectorAll('[data-cu]')].map((c) => {
@@ -246,6 +247,8 @@
     for (const c of sc.captions) if (ms >= c.start * 1000 && ms < c.end * 1000) capObj = c;
     const cap = capObj ? capObj.html : '';
     if (capEl && cap !== lastCap) { capEl.innerHTML = cap; lastCap = cap; }
+    // 3D Cartoon: captions in the speaker's colour; the opening line is larger.
+    if (toon && capObj) { capEl.style.setProperty('--wc', capObj.color || '#ffd54a'); capEl.parentElement.classList.toggle('big', !!capObj.big); }
     if (capEl && capObj && capObj.words) {
       // Light up the word being spoken; earlier words stay lit (karaoke).
       const t = ms / 1000;
@@ -291,7 +294,7 @@
     }
     if (capEl && capEl.style.transform && !/scale\(1(\.0+)?\)/.test(capEl.style.transform)) return null;   // pop caption growing
     const words = capEl ? [...capEl.querySelectorAll('.w')].map(w => (w.classList.contains('on') ? 2 : w.classList.contains('past') ? 1 : 0)).join('') : '';
-    return JSON.stringify([i, capEl ? capEl.innerHTML : '', capEl ? capEl.style.transform : '', words, bubbles, anims]);
+    return JSON.stringify([i, capEl ? capEl.innerHTML : '', capEl ? capEl.style.transform : '', words, bubbles, anims, toon && capEl ? capEl.style.getPropertyValue('--wc') + capEl.parentElement.className : '']);
   }
   function grab(ms, q) {
     seek(ms);

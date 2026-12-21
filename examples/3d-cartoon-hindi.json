@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "type": "story",
+  "title": "मिट्टी का दीया",
+  "look": "3d cartoon",
+  "voice": { "provider": "edge", "voice": "hi-IN-SwaraNeural", "rate": "+4%" },
+  "music": { "style": "devotional", "volume": 0.35 },
+  "thumbnail": { "headline": "एक छोटा दीया", "line2": "आँधी से जीत गया!", "tag": "राजा भी हैरान" },
+  "cast": [
+    { "id": "gauri", "kind": "girl", "name": "गौरी", "role": "कुम्हार की बेटी",
+      "toon": { "hair": "braids", "top": "blouse", "topColor": "#d8542f", "bottom": "saree", "bottomColor": "#2f8a6a", "trim": "#f2c14e", "age": "child", "mood": "calm", "tilak": "dot" } },
+    { "id": "raja", "kind": "king", "name": "राजा वीरसेन", "role": "सूर्यनगर के राजा", "toon": { "beard": "short", "beardColor": "#2a1a10", "bottomColor": "#8a1a3a", "shawl": "#f0b840" } },
+    { "id": "mantri", "kind": "villager", "name": "मंत्री धनपाल", "role": "घमंडी मंत्री", "toon": { "headwear": "turban", "headwearColor": "#6a2a8a", "top": "kurta", "topColor": "#c9862a", "bottom": "long-dhoti", "jewellery": ["necklace"], "build": "round", "moustache": true, "mood": "proud" } }
+  ],
+  "scenes": [
+    { "template": "dialogue", "background": "palace", "time": "night", "light": "warm",
+      "characters": [ { "who": "mantri", "position": "left", "pose": "proud" }, { "who": "gauri", "position": "right", "mood": "worried" } ],
+      "lines": [
+        { "who": "mantri", "text": "मिट्टी का दीया? राजमहल में? बाहर फेंको इसे!", "pose": "angry", "mood": "angry", "shake": true },
+        { "who": "gauri", "text": "महाराज, बस एक रात दीजिए।", "pose": "plead", "mood": "worried" } ] },
+    { "template": "story", "background": "village", "time": "sunset", "headline": "मिट्टी का दीया", "kicker": "एक छोटी कहानी",
+      "characters": [ { "who": "gauri", "pose": "hold", "mood": "happy" } ],
+      "narration": "एक छोटी लड़की ने *पूरे महल* को कैसे चुप कराया?" },
+    { "template": "story", "background": "palace", "time": "day",
+      "characters": [ { "who": "raja", "position": "center" }, { "who": "mantri", "position": "left" } ],
+      "lines": [ { "who": "raja", "text": "जो दीया पूरी रात जलेगा, वही जीतेगा सौ स्वर्ण मुद्राएँ।", "pose": "oath", "mood": "proud", "acts": [ { "who": "mantri", "pose": "think" } ] } ] },
+    { "template": "story", "background": "palace", "time": "night", "light": "dark", "fx": ["lightning", "leaves"],
+      "characters": [ { "who": "mantri", "position": "left" }, { "who": "gauri", "position": "right", "enter": "walk-in" } ],
+      "narration": "आधी रात को आँधी आई, और मंत्री के *सोने के दीये* एक-एक करके बुझ गए।",
+      "acts": [ { "who": "mantri", "pose": "shock", "mood": "surprised", "at": 0.4 } ],
+      "lines": [ { "who": "mantri", "text": "नहीं! मेरा सोना भी हार गया?", "pose": "cry", "mood": "crying" } ] },
+    { "template": "dialogue", "background": "palace", "time": "sunset", "light": "divine", "fx": ["sparkle", "rays"],
+      "characters": [ { "who": "raja", "position": "left" }, { "who": "gauri", "position": "right" } ],
+      "lines": [
+        { "who": "raja", "text": "बेटी, तुम्हारा दीया बुझा क्यों नहीं?", "pose": "talk", "mood": "surprised" },
+        { "who": "gauri", "text": "मैंने उसे मटके की आड़ दी थी। सहारा मिले, तो छोटी लौ भी नहीं बुझती।", "pose": "namaste", "mood": "happy" },
+        { "who": "raja", "text": "आज से यह महल तुम्हारे दीयों से जगमगाएगा!", "pose": "bless", "mood": "happy", "shot": "two-shot", "acts": [ { "who": "gauri", "pose": "cheer", "mood": "happy" } ] } ] },
+    { "template": "cta", "headline": "आप किसकी *आड़* बनेंगे?", "subline": "कमेंट में नाम लिखिए", "narration": "आप किस छोटी लौ का सहारा बनेंगे? कमेंट में बताइए।" }
+  ]
+}

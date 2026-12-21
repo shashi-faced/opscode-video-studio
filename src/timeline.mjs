@@ -1,6 +1,7 @@
 import { visemeTrack } from './audio/visemes.mjs';
 import { alignWords } from './captions/align.mjs';
 import { groupWords, MAX_CHARS } from './captions/group.mjs';
+import { isToon } from './toon/schema.mjs';
 
 export { alignWords };
 // Scene timing + caption chunks. Everything downstream (compiler, music, mixer)
@@ -28,6 +29,8 @@ export const TEMPLATE_MIN = { title: 3.5, feature: 5, bullets: 4.5, split: 4.5, 
 export const PART_GAP = 0.35;
 export const LEAD_IN = 0.4;
 export const TAIL = 0.7;
+/** The 3D Cartoon style cuts on the voice: hardly any air around a scene, but a title card stays readable. */
+const TOON_PACE = { lead: 0.15, tail: 0.35, min: 1.4, title: 2.6 };
 const READ_CPS = 15; // estimated speaking speed when there is no voice
 
 export const escapeHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -114,9 +117,10 @@ export function buildTimeline(storyboard, voiceLengths = [], partLengths = [], n
   const capStyle = storyboard.captions && typeof storyboard.captions === 'object' ? storyboard.captions.style || 'line' : 'line';
   // Short lines on tall frames (reels, stories) so a caption never runs to 3 lines.
   const maxChars = /^(9:16|4:5)$/.test(storyboard.format || '') ? MAX_CHARS.tall : MAX_CHARS.wide;
-  const scenes = [];
+  const scenes = [], toon = isToon(storyboard);
   let t = 0;
   storyboard.scenes.forEach((sc, i) => {
+    const quick = toon && (sc.template === 'story' || sc.template === 'dialogue'), LEAD = quick ? TOON_PACE.lead : LEAD_IN, REST = quick ? TOON_PACE.tail : TAIL;
     const parts = speechParts(sc);
     const narr = sc.narration ? plain(sc.narration) : '';
     const measured = voiceLengths[i];
@@ -124,11 +128,11 @@ export function buildTimeline(storyboard, voiceLengths = [], partLengths = [], n
     const partSecs = partLengths[i] && partLengths[i].length === parts.length ? partLengths[i]
       : measured != null && parts.length === 1 ? [measured] : estimates;
     const speech = measured ?? (parts.length ? partSecs.reduce((a, b) => a + b, 0) + PART_GAP * (parts.length - 1) : 0);
-    const auto = Math.max(minDuration(sc), speech ? LEAD_IN + speech + TAIL + afterVoice(sc) : 0);
-    const duration = sc.duration ? Math.max(sc.duration, speech ? LEAD_IN + speech + 0.2 : 0) : auto;
+    const auto = Math.max(quick ? (sc.headline ? TOON_PACE.title : speech ? TOON_PACE.min : 2.5) : minDuration(sc), speech ? LEAD + speech + REST + afterVoice(sc) : 0);
+    const duration = sc.duration ? Math.max(sc.duration, speech ? LEAD + speech + 0.2 : 0) : auto;
     const start = +t.toFixed(3);
     const end = +(t + duration).toFixed(3);
-    const voiceStart = speech ? start + LEAD_IN : null;
+    const voiceStart = speech ? start + LEAD : null;
     // Absolute time window of every spoken part (used for captions, bubbles and talking mouths).
     const timed = [];
     let off = voiceStart ?? start;

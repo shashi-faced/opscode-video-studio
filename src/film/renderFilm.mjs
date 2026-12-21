@@ -15,6 +15,9 @@ import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { validateFilmFile } from './film.mjs';
 import { buildTimeline } from '../timeline.mjs';
+import { isToon } from '../toon/schema.mjs';
+import { addMouths } from '../toon/direct.mjs';
+import { prepareBackdrops } from '../toon/backdrops.mjs';
 import { compile } from '../compiler/compile.mjs';
 import { synthesize } from '../audio/tts.mjs';
 import { buildMusic, mixToWav } from '../audio/mix.mjs';
@@ -173,6 +176,10 @@ export async function renderFilm(filmFile, { out, fps, workers, voice = 'auto', 
     if (timingNotes.length) timingNote = timingNotes.join('; ');
   }
 
+  // 3D Cartoon: painted backdrops once for the whole film, and each name card only once.
+  const toon = isToon(sb) ? { backdrops: {}, shown: [] } : null;
+  if (toon) { const b = await prepareBackdrops(sb, { baseDir, paint: voice !== 'skip', onProgress }); toon.backdrops = b.files; if (b.note) onProgress({ stage: 'backdrops', warning: b.note }); }
+
   // 2. Build every shot's page and work out its hash and length.
   const shots = shotRefs.map((ref, i) => {
     const dir = path.join(projectDir, 'shots', ref.id);
@@ -186,7 +193,9 @@ export async function renderFilm(filmFile, { out, fps, workers, voice = 'auto', 
     const mini = { ...sb, scenes: [scene] };
     const vo = voices[i];
     const timeline = buildTimeline(mini, [vo?.seconds ?? null], [vo?.parts ?? null], [vo?.words ?? null], [vo?.partWords ?? null], [vo?.partQuiet ?? null]);
-    const build = compile(mini, timeline, { baseDir, buildDir: path.join(dir, 'build'), progress: false });
+    if (toon) addMouths(timeline, [vo]);
+    const build = compile(mini, timeline, { baseDir, buildDir: path.join(dir, 'build'), progress: false, ...(toon ? { toon: { ...toon, first: i === 0 } } : {}) });
+    if (build.toon) toon.shown.push(...build.toon.cards.map((c) => c.who));
     const html = fs.readFileSync(build.file, 'utf8');
     const frames = Math.max(1, Math.round(timeline.duration * fps));
     const hash = sha(ENGINE_VERSION, 'x264-veryfast-crf18', String(fps), `${build.stage.width}x${build.stage.height}`, html);

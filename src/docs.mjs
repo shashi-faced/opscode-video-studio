@@ -8,6 +8,7 @@ import { PRESETS } from './characters/presets.mjs';
 import { TEMPLATES, COMMON_FIELDS, TOP_FIELDS, THEMES, MUSIC_STYLES, VOICES, MASCOTS, FORMATS, VIDEO_TYPES, CHARACTER_KINDS, POSES, CHARACTER_MOODS, POSITIONS, ENTRANCES, BACKGROUNDS, TIMES } from './schema/spec.mjs';
 import { TYPE_RECIPES, TYPE_ALIASES } from './schema/types.mjs';
 import { PLATFORMS, resolvePlatform } from './schema/platforms.mjs';
+import { isToonName, toonGuide } from './toon/guide.mjs';
 
 function fieldLine(name, f) {
   let t = f.type;
@@ -99,6 +100,7 @@ export function resolveType(type) {
  * @param type optional video type (or alias)
  */
 export function templatesDoc(type, platform, look, format) {
+  if (isToonName(look)) return toonGuide(resolvePlatform(platform));
   const is3d = /^(3d|3-d|three[ -]?d|cgi|pixar)/i.test(String(look || '').trim());
   const t = resolveType(type);
   const pl = resolvePlatform(platform);
@@ -151,7 +153,7 @@ export function templatesDoc(type, platform, look, format) {
   if (usesCharacters) {
     if (!is3d) {
       out.push('\n## 3D look (optional)');
-      out.push('- Only when the user asks for 3D, Pixar style or CGI, or [Video settings] says Look: 3D: set "look": "3d" and call video_templates again with look "3d" for the 3D guide. Default is the 2D illustrated look.');
+      out.push('- Only when the user asks for 3D, Pixar style or CGI, or [Video settings] says Look: 3D: set "look": "3d" and call video_templates again with look "3d" for the 3D guide. Default is the 2D illustrated look. For "3D cartoon" use look "3d-cartoon" instead.');
     } else {
       out.push('\n## 3D look');
       out.push('- Set "look": "3d" at the top to draw story and dialogue scenes as a 3D cartoon (3D characters in a 3D world, moving camera). Everything else stays the same: cast, poses, moods, backgrounds, times, lines.');

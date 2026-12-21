@@ -45,6 +45,7 @@ const BUILD = {
   isometric: () => ({ scenes: [{ template: 'title', duration: 4.6, kicker: 'How it works', headline: 'Your data, *step by step*' }] }),
   clay: () => ({ look: '3d', cast: [{ id: 'mia', kind: 'girl', name: 'Mia' }, { id: 'rex', kind: 'dog', name: 'Rex' }], scenes: [{ template: 'story', duration: 4.6, background: 'meadow', camera: 'two-shot', characters: [{ who: 'mia', position: 'left', pose: 'wave' }, { who: 'rex', position: 'right' }] }] }),
   'low-poly': () => ({ look: '3d', cast: [{ id: 'kai', kind: 'boy', name: 'Kai' }, { id: 'fox', kind: 'fox', name: 'Fox' }], scenes: [{ template: 'story', duration: 4.6, background: 'forest', camera: 'two-shot', characters: [{ who: 'kai', position: 'left', pose: 'wave' }, { who: 'fox', position: 'right' }] }] }),
+  '3d-cartoon': () => ({ type: 'story', cast: [{ id: 'gauri', kind: 'girl', name: 'Gauri', toon: { hair: 'braids', top: 'blouse', topColor: '#d8542f', bottom: 'saree', bottomColor: '#2f8a6a', trim: '#f2c14e', age: 'child' } }, { id: 'raja', kind: 'king', name: 'Raja' }], scenes: [{ template: 'story', duration: 4.6, background: 'palace', time: 'sunset', fx: ['sparkle', 'dust'], camera: 'two-shot', characters: [{ who: 'raja', position: 'left', pose: 'laugh', mood: 'happy' }, { who: 'gauri', position: 'right', pose: 'cheer', mood: 'happy' }] }] }),
 };
 for (const id of Object.keys(BUILD)) SAMPLES[id] = { build: BUILD[id] };
 

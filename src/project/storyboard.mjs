@@ -6,10 +6,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { slug } from '../pipeline.mjs';
 import { validate } from '../schema/validate.mjs';
+import { TOON_LIMITS } from '../toon/schema.mjs';
 
 export const MAX_SCENES_PER_CALL = 4;
 export const MAX_STORYBOARD_SCENES = 16;
 
+/** The 3D Cartoon style cuts faster, so its storyboards may have more scenes. */
+const maxScenes = (sb) => (/3d.?(cartoon|toon|animat)/i.test(`${sb.look} ${sb.style} ${sb.art?.style ?? sb.art}`) ? TOON_LIMITS.scenes : MAX_STORYBOARD_SCENES);
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 function writeJson(f, v) {
@@ -140,7 +143,7 @@ export function storyboardTool(params = {}, { cwd = process.cwd() } = {}) {
     sb.scenes.splice(at, 0, ...scenes);
     writeJson(file, sb);
     const errs = quickCheck(sb, path.dirname(file)).filter((e) => scenes.some((_, k) => e.path.startsWith(`scenes[${at + k}]`)));
-    const tooMany = sb.scenes.length > MAX_STORYBOARD_SCENES ? `\n${sb.scenes.length} scenes is more than ${MAX_STORYBOARD_SCENES}: when all are added, call action "to_film" to turn it into a film (any length).` : '';
+    const most = maxScenes(sb), tooMany = sb.scenes.length > most ? `\n${sb.scenes.length} scenes is more than ${most}: when all are added, call action "to_film" to turn it into a film (any length).` : '';
     return { ok: true, text: `Added ${scenes.length} scene(s) as ${at + 1}-${at + scenes.length}${note}. ${file} now has ${sb.scenes.length} scene(s).${errs.length ? `\nFix with set_scene:\n${fmt(errs)}` : ''}${tooMany}\nNext: add more scenes, or call video_validate when all are in.`, data: { file, scenes: sb.scenes.length } };
   }
 

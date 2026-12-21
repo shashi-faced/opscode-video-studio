@@ -131,6 +131,14 @@ const NEW_STYLES = {
     stage: 'radial-gradient(120% 100% at 50% 30%,#fbf5ee 0%,#efe2d2 100%)', caption: 'box-light', underline: false,
     accents: [['#e86f51', '#4fa3a5'], ['#f2a541', '#6a8fd1'], ['#d6608a', '#f2c14e'], ['#6fae6a', '#e86f51']],
   },
+  // Plan 20: toon figures with ink outlines over a painted backdrop, directed automatically (src/toon/).
+  '3d-cartoon': {
+    label: '3D Cartoon', base: '3d', kind: 'paper', toon: true,
+    theme: { dark: true, bg: '#1a0a06', bg2: '#2a1208', bg3: '#5a2408', ink: '#fff2d8', muted: '#d8b98a', accent: '#ffd24a', accent2: '#e8602a', ok: '#7fd06a', alert: '#ff6a4a', onAccent: '#2a1208', display: 'Noto Sans Devanagari' },
+    font: { display: '"Noto Sans Devanagari"', body: '"Noto Sans Devanagari","Hind"' },
+    stage: 'radial-gradient(120% 90% at 50% 40%,#5a2408 0%,#2a1208 50%,#0c0503 100%)', caption: '', underline: false,
+    accents: [['#ffd24a', '#e8602a']],
+  },
   'low-poly': {
     label: 'Low-poly 3D', base: '3d', kind: 'paper', preset3d: 'low-poly',
     theme: { dark: false, bg: '#eaf2f6', bg2: '#dbe8ef', bg3: '#cddde8', ink: '#1f2d3a', muted: '#55687a', accent: '#ff7a45', accent2: '#2fa4c7', ok: '#3bb27a', alert: '#e5484d', onAccent: '#ffffff', display: 'Poppins' },
@@ -310,3 +318,4 @@ function extraCss(id, s, t, sel, v) {
 // Plan 18 M5 looks (horror now means the horror look, not the survival thriller).
 Object.assign(STYLE_ALIASES, LOOK2_ALIASES, MADHUBANI_ALIASES);
 Object.assign(STYLE_ALIASES, { clay: 'clay', claymation: 'clay', plasticine: 'clay', 'clay 3d': 'clay', 'clay animation': 'clay', 'stop-motion clay': 'clay', 'low poly': 'low-poly', lowpoly: 'low-poly', 'low-poly 3d': 'low-poly', polygon: 'low-poly', faceted: 'low-poly', geometric: 'low-poly' });
+Object.assign(STYLE_ALIASES, { '3d cartoon': '3d-cartoon', '3d-cartoon': '3d-cartoon', '3d cartoon style': '3d-cartoon', '3d-cartoons': '3d-cartoon', '3d cartoons': '3d-cartoon', 'cartoon 3d': '3d-cartoon', '3d animation': '3d-cartoon', '3d animated': '3d-cartoon', '3d animated cartoon': '3d-cartoon', '3d toon': '3d-cartoon', 'toon 3d': '3d-cartoon', toon: '3d-cartoon', 'toon shaded': '3d-cartoon', 'cel shaded': '3d-cartoon', 'cel shaded 3d': '3d-cartoon', '3d story': '3d-cartoon' });

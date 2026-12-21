@@ -37,6 +37,9 @@ const FONT_FILES = [
   ['Kalam', 700, '@fontsource/kalam/files/kalam-devanagari-700-normal.woff2', 'U+0900-097F'],
   ['Caveat', 600, '@fontsource/caveat/files/caveat-latin-600-normal.woff2'],
   ['Caveat', 700, '@fontsource/caveat/files/caveat-latin-700-normal.woff2'],
+  // One variable file per script (all weights), used by the 3D Cartoon style.
+  ['Noto Sans Devanagari', '100 900', '@fontsource-variable/noto-sans-devanagari/files/noto-sans-devanagari-latin-wght-normal.woff2'],
+  ['Noto Sans Devanagari', '100 900', '@fontsource-variable/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-wght-normal.woff2', 'U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20B9,U+25CC,U+A830-A839,U+A8E0-A8FF'],
   ['JetBrains Mono', 400, '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2'],
   ['JetBrains Mono', 600, '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-600-normal.woff2'],
 ];

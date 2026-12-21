@@ -33,13 +33,19 @@ const AGE_PROSODY = {
 const pct = (n) => `${n >= 0 ? '+' : ''}${n}%`;
 
 /** Voice settings for every cast member (and bare kinds used as "who"). */
+/** Gender and age a cast member speaks with: from its kind, or from its 3D Cartoon sheet when that says otherwise. */
+export function voiceInfo(c) {
+  const info = KIND_INFO[c.kind] || KIND_INFO.rabbit, t = c.toon || {};
+  return { ...info, gender: t.gender || info.gender, age: { child: 'kid', teen: 'kid', adult: 'adult', old: 'old' }[t.age] || info.age };
+}
+
 export function castVoices(storyboard) {
   const narrator = storyboard.voice?.voice || 'en-IN-NeerjaExpressiveNeural';
   const lang = VOICE_BY_LANG[narrator.slice(0, 5)] ? narrator.slice(0, 5) : 'en-IN';
   const map = new Map();
   const used = new Map();
   const add = (key, c) => {
-    const info = KIND_INFO[c.kind] || KIND_INFO.rabbit;
+    const info = voiceInfo(c);
     const pros = AGE_PROSODY[info.age] || AGE_PROSODY.adult;
     const voice = (isEdgeVoice(c.voice) && c.voice) || VOICE_BY_LANG[lang][info.gender === 'm' ? 'm' : 'f'];
     let pitch = pros.pitch;
@@ -138,7 +144,7 @@ export async function elevenCast(storyboard, notes = []) {
   const parts = [{ key: '\u0000narrator', gender: maleNarrator ? 'm' : 'f', age: 'adult', lang, role: 'narrator', wanted: storyboard.voice?.narrator }];
   const keyOf = new Map();
   for (const c of storyboard.cast || []) {
-    const info = KIND_INFO[c.kind] || KIND_INFO.rabbit;
+    const info = voiceInfo(c);
     const key = String(c.id).toLowerCase();
     parts.push({ key, gender: info.gender === 'm' ? 'm' : 'f', age: info.age || 'adult', lang, role: 'character', wanted: c.voice && !isEdgeVoice(c.voice) ? c.voice : undefined });
     keyOf.set(key, key);
@@ -232,12 +238,13 @@ export async function synthesize(storyboard, { onProgress = () => {} } = {}) {
     const partQuiet = [];
     let file = null, words = null;
     for (const p of parts) {
-      const v = p.kind === 'line' ? voices.get(p.who) : { voice, rate, pitch: null };
+      const own = p.kind === 'line' && p.who !== 'narrator';   // "narrator" lines (3D Cartoon) use the narrator's voice
+      const v = own ? voices.get(p.who) : { voice, rate, pitch: null };
       // Narration timings drive captions; dialogue-line timings drive the speaker's mouth (lip-sync).
       let clip = null;
       if (sarvam) {
         try {
-          clip = await speakSarvamCached(sarvam, p.kind === 'line' ? sarvam.get(p.who) : sarvam.narrator(), p.text, usage);
+          clip = await speakSarvamCached(sarvam, own ? sarvam.get(p.who) : sarvam.narrator(), p.text, usage);
           usage.clips++;
         } catch (e) {
           notes.push(`Sarvam AI stopped (${e.message}); built-in voices were used for the rest`);
@@ -245,7 +252,7 @@ export async function synthesize(storyboard, { onProgress = () => {} } = {}) {
         }
       }
       if (!clip && eleven) {
-        try { clip = await speakElevenCached(eleven, p.kind === 'line' ? eleven.get(p.who) : eleven.narrator(), elevenText(p.text, eleven.model), usage); usage.clips++; }
+        try { clip = await speakElevenCached(eleven, own ? eleven.get(p.who) : eleven.narrator(), elevenText(p.text, eleven.model), usage); usage.clips++; }
         catch (e) { notes.push(`ElevenLabs stopped (${e.message}); the built-in voices were used for the rest`); eleven = null; }
       }
       if (!clip) clip = await speakCached(v.voice, v.rate, v.pitch, speakable(p.text), p.kind === 'line' || needWords);

@@ -5,6 +5,9 @@ import { validateFile } from './schema/validate.mjs';
 import { buildTimeline } from './timeline.mjs';
 import { compile } from './compiler/compile.mjs';
 import { UserError } from './render/browser.mjs';
+import { isToon } from './toon/schema.mjs';
+import { addMouths } from './toon/direct.mjs';
+import { prepareBackdrops } from './toon/backdrops.mjs';
 
 // File name from a title. Letters of any script are kept (a Hindi title gives a Hindi file name, not "video").
 export const slug = (s) => [...String(s || 'video').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, '-').replace(/(^-|-$)/g, '')].slice(0, 60).join('').replace(/-$/, '') || 'video';
@@ -43,7 +46,15 @@ export async function prepare(storyboardFile, { voice = 'auto', onProgress = () 
     }
   }
   const timeline = buildTimeline(storyboard, voices.map(x => x?.seconds ?? null), voices.map(x => x?.parts ?? null), voices.map(x => x?.words ?? null), voices.map(x => x?.partWords ?? null), voices.map(x => x?.partQuiet ?? null));
+  // 3D Cartoon: mouths follow the loudness of each voice; places get a painted backdrop when the local painter is there.
+  let toon, backdropNote = null;
+  if (isToon(storyboard)) {
+    addMouths(timeline, voices);
+    const b = await prepareBackdrops(storyboard, { baseDir, paint: voice !== 'skip', onProgress });
+    toon = { backdrops: b.files }; backdropNote = b.note;
+    if (b.note) onProgress({ stage: 'backdrops', warning: b.note });
+  }
   fs.writeFileSync(path.join(buildDir, 'timeline.json'), JSON.stringify(timeline, null, 2));
-  const build = compile(storyboard, timeline, { baseDir, buildDir });
-  return { storyboard, warnings: v.warnings, baseDir, outDir, buildDir, timeline, build, voices, voiceNote, timingNote };
+  const build = compile(storyboard, timeline, { baseDir, buildDir, toon });
+  return { storyboard, warnings: backdropNote ? [...v.warnings, { path: 'backdrops', message: backdropNote }] : v.warnings, baseDir, outDir, buildDir, timeline, build, voices, voiceNote, timingNote };
 }

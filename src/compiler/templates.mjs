@@ -102,6 +102,8 @@ function placeCharacters(list, ctx) {
 }
 
 function storyScene(sc, ctx) {
+  // 3D Cartoon: figures, places and camera come from its own world; the page keeps chips, cards and titles.
+  if (ctx.toon) return ctx.toon.html(ctx.index);
   const lines = sc.lines || [];
   // Speakers who were not placed are added, so every bubble has someone to point at.
   const listed = [...(sc.characters || [])];

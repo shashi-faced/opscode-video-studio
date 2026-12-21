@@ -13,6 +13,7 @@ import { resolveIcon } from '../art/props.mjs';
 import { CAPTION_STYLES, CAPTION_POSITIONS, CAPTION_TIMINGS, LOOKS, CAMERAS, LINE_SHOTS, DESIGN, NEAR_PROPS, WEATHER, LIGHTS } from './spec.mjs';
 // The 3D world has none of the plan-19 places yet: the nearest 3D place stands in.
 const PLACE_3D = { ashram: 'forest', palace: 'village', ghat: 'beach', kailash: 'mountains', cosmos: 'space', temple: 'village', battlefield: 'meadow', lanka: 'beach' };
+import { isToon, normaliseToon, checkToon, TOON_SCENE, TOON_CAST, TOON_TOP, TOON_LIMITS, TOON_PLACES, TOON_STYLE } from '../toon/schema.mjs';
 import { loadLibraryCharacter } from '../characters/library.mjs';
 import { KIND_ALIASES } from '../compiler/characters.mjs';
 // The kinds before plan 19 also match inside a longer word ("kitty-cat", "snowman"), as they always did.
@@ -107,7 +108,7 @@ const TEMPLATE_FIELD_ALIASES = {
   steps: { items: 'steps', bullets: 'steps', points: 'steps', list: 'steps', title: 'headline', heading: 'headline' },
 };
 
-function normCharacter(c, p, warn) {
+function normCharacter(c, p, warn, toon) {
   if (typeof c === 'string') return { who: slugId(c) };
   if (!isObj(c)) return c;
   const o = { ...c };
@@ -118,6 +119,8 @@ function normCharacter(c, p, warn) {
   if (o.action !== undefined && o.pose === undefined) { o.pose = o.action; delete o.action; }
   if (o.entrance !== undefined && o.enter === undefined) { o.enter = o.entrance; delete o.entrance; }
   if (o.side !== undefined && o.position === undefined) { o.position = o.side; delete o.side; }
+  // The 3D Cartoon style has its own poses, moods and entrances (already repaired in src/toon/schema.mjs).
+  if (toon) { if (typeof o.position === 'string') o.position = aliasOf(o.position, POSITIONS, POSITION_ALIASES) || o.position; return o; }
   for (const [f, list, al] of [['pose', POSES, POSE_ALIASES], ['mood', CHARACTER_MOODS, MOOD_ALIASES], ['position', POSITIONS, POSITION_ALIASES], ['enter', ENTRANCES, ENTER_ALIASES], ['size', SIZES, { big: 'large', huge: 'large', tiny: 'small', little: 'small', normal: 'medium' }]]) {
     if (typeof o[f] === 'string') { const v = aliasOf(o[f], list, al); if (v && v !== o[f]) { warn(`${p}.${f}`, `"${o[f]}" changed to "${v}"`); o[f] = v; } }
   }
@@ -186,7 +189,7 @@ function dataChecks(s, p, errors, warnings) {
   }
 }
 
-function normLine(l, p, warn) {
+function normLine(l, p, warn, toon) {
   if (typeof l === 'string') {
     const m = l.match(/^\s*([^:]{1,30}):\s*(.+)$/);
     if (m) { warn(p, 'text "Name: words" split into who and text'); return { who: slugId(m[1]), text: m[2].trim() }; }
@@ -197,6 +200,7 @@ function normLine(l, p, warn) {
   if (o.who === undefined) for (const k of ['speaker', 'character', 'name', 'by', 'from', 'id']) if (o[k] !== undefined) { o.who = o[k]; delete o[k]; break; }
   if (o.text === undefined) for (const k of ['line', 'say', 'says', 'dialogue', 'content', 'message', 'speech']) if (o[k] !== undefined) { o.text = o[k]; delete o[k]; break; }
   if (o.who !== undefined) o.who = slugId(o.who);
+  if (toon) return o;
   if (typeof o.mood === 'string') { const v = aliasOf(o.mood, CHARACTER_MOODS, MOOD_ALIASES); if (v) o.mood = v; else { const g = guess(o.mood, MOOD_GUESS) || 'happy'; warn(`${p}.mood`, `"${o.mood}" is not a mood; changed to "${g}"`); o.mood = g; } }
   if (typeof o.shot === 'string') { const v = aliasOf(o.shot, LINE_SHOTS, { ...CAMERA_ALIASES, reaction: 'reaction', 'reaction-shot': 'reaction', listener: 'reaction' }); if (v && v !== o.shot) { warn(`${p}.shot`, `"${o.shot}" changed to "${v}"`); o.shot = v; } }
   return o;
@@ -221,6 +225,8 @@ export function normalise(input, warnings) {
 
   if (Array.isArray(input)) { warn('', 'top level was a list; treated as scenes'); return normalise({ scenes: input }, warnings); }
 
+  // "style": "3D cartoon" at the top (a common guess) names the art style too.
+  if (typeof sb.style === 'string' && sb.art === undefined && aliasOf(sb.style, ART_STYLES, STYLE_ALIASES) === TOON_STYLE) { warn('style', `moved to art.style "${TOON_STYLE}"`); sb.art = { style: TOON_STYLE }; delete sb.style; }
   if (typeof sb.look === 'string') { const v = aliasOf(sb.look, LOOKS, LOOK_ALIASES); if (v && v !== sb.look) { warn('look', `"${sb.look}" changed to "${v}"`); sb.look = v; } }
   // Stickman art style: "art": { "style" }. A bare string or a style name in "look" also works.
   if (typeof sb.art === 'string') sb.art = { style: sb.art };
@@ -263,6 +269,8 @@ export function normalise(input, warnings) {
     }
   };
   dropEmpty(sb, '');
+  const toon = isToon(sb);
+  if (toon) normaliseToon(sb, warn);
 
   if (typeof sb.type === 'string') {
     const t = key(sb.type);
@@ -304,7 +312,7 @@ export function normalise(input, warnings) {
           || CHARACTER_KINDS.slice(0, OLD_KINDS).find(x => kk.includes(x));
         // In 3D the presets (cow, parrot, snake, peacock…) are better than the 2D mythology animals.
         const myth2d = v && CHARACTER_KINDS.indexOf(v) >= OLD_KINDS;
-        const pre = (!v || (myth2d && sb.look === '3d')) && KIND_PRESETS[kk] && o.design === undefined ? KIND_PRESETS[kk] : null;
+        const pre = !toon && (!v || (myth2d && sb.look === '3d')) && KIND_PRESETS[kk] && o.design === undefined ? KIND_PRESETS[kk] : null;
         if (pre) { warn(`cast[${i}].kind`, `"${o.kind}" is not a built-in kind; using "design": "preset:${pre}"`); o.design = `preset:${pre}`; delete o.kind; }
         else if (v && v !== o.kind) warn(`cast[${i}].kind`, `"${o.kind}" changed to "${v}"`);
         if (v && !pre) o.kind = v;
@@ -375,7 +383,7 @@ export function normalise(input, warnings) {
     const tName = tKey && (TEMPLATES[tKey] ? tKey : TEMPLATE_ALIASES[tKey]);
     const tFields = tName ? TEMPLATES[tName].fields : null;
     for (const [k, v] of Object.entries(sc)) {
-      const known = k in COMMON_FIELDS || (tFields ? k in tFields : Object.values(TEMPLATES).some(t => k in t.fields));
+      const known = k in COMMON_FIELDS || (toon && k in TOON_SCENE) || (tFields ? k in tFields : Object.values(TEMPLATES).some(t => k in t.fields));
       const alias = (tName && TEMPLATE_FIELD_ALIASES[tName]?.[k]) || FIELD_ALIASES[k];
       if (!known && alias && sc[alias] === undefined && s[alias] === undefined) { s[alias] = v; warn(`scenes[${i}].${k}`, `renamed to "${alias}"`); }
       else s[k] = v;
@@ -421,8 +429,9 @@ export function normalise(input, warnings) {
     if (s.template === 'post') { for (const k of ['votes', 'comments']) if (typeof s[k] === 'string') { const m = s[k].trim().toLowerCase().match(/^([\d.,]+)\s*([km])?$/); if (m) s[k] = Math.round(parseFloat(m[1].replace(/,/g, '')) * (m[2] === 'k' ? 1e3 : m[2] === 'm' ? 1e6 : 1)); } }
     if (s.template === 'news' && typeof s.ticker === 'string') s.ticker = s.ticker.split(/\s*[|•]\s*/).filter(Boolean);
     if (s.template === 'story' || s.template === 'dialogue') {
-      if (Array.isArray(s.characters)) s.characters = s.characters.map((c, j) => normCharacter(c, `scenes[${i}].characters[${j}]`, warn));
-      if (Array.isArray(s.lines)) s.lines = s.lines.map((l, j) => normLine(l, `scenes[${i}].lines[${j}]`, warn));
+      if (Array.isArray(s.characters)) s.characters = s.characters.map((c, j) => normCharacter(c, `scenes[${i}].characters[${j}]`, warn, toon));
+      if (Array.isArray(s.lines)) s.lines = s.lines.map((l, j) => normLine(l, `scenes[${i}].lines[${j}]`, warn, toon));
+      if (toon) for (const k of ['props', 'look', 'weather', 'mascot', 'mascotMood']) if (s[k] !== undefined) { warn(`scenes[${i}].${k}`, k === 'props' ? 'not used in this style (put things in a character\'s hand with "toon": { "holds" }, or describe them in "backdrop"); removed' : 'not used in this style; removed'); delete s[k]; }
       if (Array.isArray(s.props)) s.props = s.props.flatMap((pr, j) => {
         const o = typeof pr === 'string' ? { icon: pr } : isObj(pr) ? { ...pr } : null;
         if (!o) return [];
@@ -435,9 +444,9 @@ export function normalise(input, warnings) {
         if (typeof o.y === 'string' && !['ground', 'air'].includes(o.y)) o.y = /air|float|sky|up|top/.test(o.y) ? 'air' : 'ground';
         return [o];
       });
-      if (typeof s.background === 'string') { const v = aliasOf(s.background, BACKGROUNDS, BACKGROUND_ALIASES) || BACKGROUNDS.find(b => key(s.background).includes(b)); if (v && v !== s.background) { warn(`scenes[${i}].background`, `"${s.background}" changed to "${v}"`); s.background = v; }
-        if ((s.look || sb.look) === '3d' && PLACE_3D[s.background] && (s.template === 'story' || s.template === 'dialogue')) { warn(`scenes[${i}].background`, `"${s.background}" is 2D only; the 3D place "${PLACE_3D[s.background]}" is used`); s.background = PLACE_3D[s.background]; } }
-      if (typeof s.light === 'string' && !LIGHTS.includes(s.light.toLowerCase())) {
+      if (typeof s.background === 'string' && !(toon && TOON_PLACES.includes(s.background))) { const v = aliasOf(s.background, BACKGROUNDS, BACKGROUND_ALIASES) || BACKGROUNDS.find(b => key(s.background).includes(b)); if (v && v !== s.background) { warn(`scenes[${i}].background`, `"${s.background}" changed to "${v}"`); s.background = v; }
+        if (!toon && (s.look || sb.look) === '3d' && PLACE_3D[s.background] && (s.template === 'story' || s.template === 'dialogue')) { warn(`scenes[${i}].background`, `"${s.background}" is 2D only; the 3D place "${PLACE_3D[s.background]}" is used`); s.background = PLACE_3D[s.background]; } }
+      if (!toon && typeof s.light === 'string' && !LIGHTS.includes(s.light.toLowerCase())) {
         const l = s.light.toLowerCase(), v = /petal|flower|phool|blessing|pushp/.test(l) ? 'petals' : /spark|glitter|magic|star/.test(l) ? 'sparkles' : /divine|god|ray|glow|holy|halo|aura|heaven|light/.test(l) ? 'divine' : 'none';
         warn(`scenes[${i}].light`, `"${s.light}" changed to "${v}"`); s.light = v;
       }
@@ -446,7 +455,7 @@ export function normalise(input, warnings) {
         const w = s.weather.toLowerCase(), v = /bubble|glitter|star|magic|twinkl|diya|lights/.test(w) ? 'sparkles' : /storm|drizzle|shower/.test(w) ? 'rain' : /firefl|glow/.test(w) ? 'fireflies' : /autumn|fall/.test(w) ? 'leaves' : /winter|frost/.test(w) ? 'snow' : 'none';
         warn(`scenes[${i}].weather`, `"${s.weather}" changed to "${v}"`); s.weather = v;
       }
-      if (typeof s.camera === 'string') {
+      if (!toon && typeof s.camera === 'string') {
         const v = aliasOf(s.camera, CAMERAS, CAMERA_ALIASES) || (CAMERAS.includes(s.camera) ? s.camera : guess(s.camera, CAMERA_GUESS) || 'auto');
         if (v !== s.camera) { warn(`scenes[${i}].camera`, `"${s.camera.slice(0, 60)}" changed to "${v}"`); s.camera = v; }
       }
@@ -591,14 +600,16 @@ export function validate(input, { baseDir = process.cwd(), limits = {} } = {}) {
   const sb = normalise(input, warnings);
   const ctx = { baseDir };
 
-  for (const [k, spec] of Object.entries(TOP_FIELDS)) {
+  // The 3D Cartoon style adds a few fields and allows more scenes and characters (src/toon/schema.mjs).
+  const toon = isToon(sb), topFields = toon ? { ...TOP_FIELDS, ...TOON_TOP, cast: { ...TOP_FIELDS.cast, max: TOON_LIMITS.cast, of: { ...TOP_FIELDS.cast.of, fields: { ...TOP_FIELDS.cast.of.fields, ...TOON_CAST } } } } : TOP_FIELDS;
+  for (const [k, spec] of Object.entries(topFields)) {
     if (sb[k] === undefined) { if (spec.required) errors.push({ path: k, message: `missing "${k}"`, fix: `add "${k}": [ ... ] with 2-16 scenes` }); continue; }
     if (k === 'scenes') continue;
     if (k === 'captions' && sb[k] === false) continue;
     if (k === 'platform' && !PLATFORM_IDS.includes(sb[k])) { errors.push({ path: 'platform', message: `unknown platform "${sb[k]}"`, fix: `use one of: ${PLATFORM_IDS.join(', ')}` }); continue; }
     checkField(k === 'cast' && limits.cast ? { ...spec, max: limits.cast } : spec, sb[k], k, errors, warnings, ctx, (x) => { sb[k] = x; });
   }
-  for (const k of Object.keys(sb)) if (!(k in TOP_FIELDS)) warnings.push({ path: k, message: `unknown field "${k}" ignored` });
+  for (const k of Object.keys(sb)) if (!(k in topFields)) warnings.push({ path: k, message: `unknown field "${k}" ignored` });
   // A design given as text that did not resolve: say which names exist (instead of "must be an object").
   (Array.isArray(sb.cast) ? sb.cast : []).forEach((c, i) => {
     if (!isObj(c) || typeof c.design !== 'string') return;
@@ -612,13 +623,13 @@ export function validate(input, { baseDir = process.cwd(), limits = {} } = {}) {
   });
 
   if (Array.isArray(sb.scenes)) {
-    checkField({ type: 'list', min: limits.minScenes ?? 2, max: limits.scenes || TOP_FIELDS.scenes.max }, sb.scenes, 'scenes', errors, warnings, ctx);
+    checkField({ type: 'list', min: limits.minScenes ?? 2, max: limits.scenes || (toon ? TOON_LIMITS.scenes : TOP_FIELDS.scenes.max) }, sb.scenes, 'scenes', errors, warnings, ctx);
     sb.scenes.forEach((s, i) => {
       const p = `scenes[${i}]`;
       if (!isObj(s)) { errors.push({ path: p, message: 'must be an object', fix: 'use { "template": "...", ... }' }); return; }
       const tpl = TEMPLATES[s.template];
       if (!tpl) { errors.push({ path: `${p}.template`, message: `unknown template "${s.template}"`, fix: `use one of: ${Object.keys(TEMPLATES).join(', ')}` }); return; }
-      const fields = { ...COMMON_FIELDS, ...tpl.fields };
+      const fields = { ...COMMON_FIELDS, ...tpl.fields, ...(toon && (s.template === 'story' || s.template === 'dialogue') ? TOON_SCENE : {}) };
       for (const [k, spec] of Object.entries(fields)) {
         if (s[k] === undefined) { if (spec.required) errors.push({ path: `${p}.${k}`, message: `template "${s.template}" needs "${k}"`, fix: `add "${k}"${spec.doc ? ` (${spec.doc})` : ''}` }); continue; }
         if (k === 'mascot' && s[k] === 'none') continue;
@@ -634,14 +645,14 @@ export function validate(input, { baseDir = process.cwd(), limits = {} } = {}) {
     const recipe = TYPE_RECIPES[sb.type] || TYPE_RECIPES.ad;
     const typeName = sb.type || 'ad';
     if (sb.scenes.length >= 2) {
-      if (!recipe.first.includes(sb.scenes[0]?.template)) warnings.push({ path: 'scenes[0]', message: `a ${typeName} video usually starts with: ${recipe.first.join(' or ')}` });
-      if (!recipe.last.includes(sb.scenes.at(-1)?.template)) warnings.push({ path: `scenes[${sb.scenes.length - 1}]`, message: `a ${typeName} video usually ends with: ${recipe.last.join(' or ')}` });
+      if (!toon && !recipe.first.includes(sb.scenes[0]?.template)) warnings.push({ path: 'scenes[0]', message: `a ${typeName} video usually starts with: ${recipe.first.join(' or ')}` });
+      if (!recipe.last.includes(sb.scenes.at(-1)?.template) && !(toon && sb.scenes.at(-1)?.template === 'cta')) warnings.push({ path: `scenes[${sb.scenes.length - 1}]`, message: `a ${typeName} video usually ends with: ${recipe.last.join(' or ')}` });
     }
-    sb.scenes.forEach((s, i) => { if (isObj(s) && TEMPLATES[s.template] && !FORMAT_TEMPLATES.includes(s.template) && !DATA_TEMPLATES.includes(s.template) && !recipe.templates.includes(s.template)) warnings.push({ path: `scenes[${i}].template`, message: `"${s.template}" does not fit a ${typeName} video; good templates: ${recipe.templates.join(', ')}` }); });
+    sb.scenes.forEach((s, i) => { if (isObj(s) && TEMPLATES[s.template] && !(toon && s.template === 'cta') && !FORMAT_TEMPLATES.includes(s.template) && !DATA_TEMPLATES.includes(s.template) && !recipe.templates.includes(s.template)) warnings.push({ path: `scenes[${i}].template`, message: `"${s.template}" does not fit a ${typeName} video; good templates: ${recipe.templates.join(', ')}` }); });
 
     // Every character a scene uses must be in the cast (or be a plain character kind).
     const castIds = new Set((Array.isArray(sb.cast) ? sb.cast : []).filter(isObj).flatMap(c => [c.id, c.name && slugId(c.name)]).filter(Boolean));
-    const knownWho = (w) => castIds.has(w) || CHARACTER_KINDS.includes(w) || CHARACTER_KINDS.includes(KIND_ALIASES[w]);
+    const knownWho = (w) => castIds.has(w) || (toon && w === 'narrator') || CHARACTER_KINDS.includes(w) || CHARACTER_KINDS.includes(KIND_ALIASES[w]);
     const whoFix = () => castIds.size ? `use a cast id (${[...castIds].join(', ')}) or add this character to "cast"` : 'add it to "cast" ({ "id", "kind", "name" }) or use a kind such as rabbit, boy, owl, star';
     sb.scenes.forEach((s, i) => {
       if (!isObj(s) || (s.template !== 'story' && s.template !== 'dialogue')) return;
@@ -650,10 +661,11 @@ export function validate(input, { baseDir = process.cwd(), limits = {} } = {}) {
         if (isObj(l) && !l.who) errors.push({ path: `scenes[${i}].lines[${j}].who`, message: 'line has no speaker', fix: 'set "who" to the cast id of the speaker' });
         else if (isObj(l) && !knownWho(l.who)) errors.push({ path: `scenes[${i}].lines[${j}].who`, message: `unknown speaker "${l.who}"`, fix: whoFix() });
       });
-      const n = new Set([...(s.characters || []).map(c => c?.who), ...(s.lines || []).map(l => l?.who)].filter(Boolean)).size;
-      if (n > 4) errors.push({ path: `scenes[${i}]`, message: `${n} characters in one scene, limit is 4`, fix: 'split the scene in two' });
+      const n = new Set([...(s.characters || []).map(c => c?.who), ...(s.lines || []).map(l => l?.who)].filter((w) => w && !(toon && w === 'narrator'))).size, most = toon ? TOON_LIMITS.perScene : 4;
+      if (n > most) errors.push({ path: `scenes[${i}]`, message: `${n} characters in one scene, limit is ${most}`, fix: 'split the scene in two' });
       if (s.text && Array.isArray(s.lines) && s.lines.length) warnings.push({ path: `scenes[${i}]`, message: 'a scene with both "text" and "lines" can get crowded; prefer one of them' });
     });
+    if (toon) checkToon(sb, errors, warnings);
     const plat = PLATFORMS[sb.platform];
     if (plat && (plat.maxSec || plat.warnSec)) {
       const words = sb.scenes.reduce((n, s) => n + (isObj(s) ? String(s.narration || '').split(/\s+/).filter(Boolean).length + (Array.isArray(s.lines) ? s.lines.reduce((m, l) => m + String(l?.text || '').split(/\s+/).filter(Boolean).length, 0) : 0) : 0), 0);

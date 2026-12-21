@@ -12,6 +12,7 @@ import { buildMusic, mixToWav } from '../audio/mix.mjs';
 import { openBuild, launchBrowser, gpuWorks, UserError } from './browser.mjs';
 import { renderBudget, threadArgs, lowerPriority, thermalPacer } from './load.mjs';
 import { findFfmpeg } from '../deps/locate.mjs';
+import { isToon } from '../toon/schema.mjs';
 import { PLATFORMS } from '../schema/platforms.mjs';
 import { execFileSync } from 'node:child_process';
 
@@ -49,10 +50,13 @@ export function youtubeChapters(storyboard, timeline) {
 /** Files the platform wants next to the video: thumbnail, covers, description, split parts. */
 function writeExtras({ ffmpeg, storyboard, timeline, outFile, outDir, coverFrame, stage }) {
   const plat = PLATFORMS[storyboard.platform];
-  if (!plat) return {};
   const base = outFile.replace(/\.mp4$/i, '');
+  // 3D Cartoon always comes with a thumbnail in the shape of the video, whatever the platform.
+  const toonThumb = coverFrame && isToon(storyboard) && !plat?.extras?.includes('thumbnail') ? { thumbnail: `${base}-thumbnail.jpg` } : {};
+  if (toonThumb.thumbnail) fs.copyFileSync(coverFrame, toonThumb.thumbnail);
+  if (!plat) return toonThumb;
   const run = (args) => execFileSync(ffmpeg, ['-y', '-loglevel', 'error', ...args], { stdio: ['ignore', 'ignore', 'pipe'] });
-  const out = {};
+  const out = { ...toonThumb };
   const want = new Set(plat.extras || []);
   if (coverFrame && want.has('cover')) { out.cover = `${base}-cover.jpg`; fs.copyFileSync(coverFrame, out.cover); }
   if (coverFrame && want.has('cover-grid')) {
@@ -130,15 +134,16 @@ export async function render(storyboardFile, { out, fps, workers, onProgress = (
   let poster = null;
   // Cover/thumbnail: the first scene once its entry animations have settled.
   const s0 = timeline.scenes[0];
-  const coverAt = Math.min(s0.start + s0.duration * 0.92, s0.start + 3.6) * 1000;
+  // 3D Cartoon picks its own frame and lays the thumbnail words over it.
+  const coverAt = build.toon?.coverAt != null ? build.toon.coverAt * 1000 : Math.min(s0.start + s0.duration * 0.92, s0.start + 3.6) * 1000;
   const posterAt = Math.min(1500, timeline.duration * 500);
   let coverFrame = null;
   const grabCover = async (sess) => {
     await sess.seek(coverAt);
-    await sess.page.evaluate(() => { const c = document.querySelector('.cap'); if (c) c.style.visibility = 'hidden'; });
+    await sess.page.evaluate(() => { document.getElementById('stage').classList.add('thumb'); const c = document.querySelector('.cap'); if (c) c.style.visibility = 'hidden'; });
     coverFrame = path.join(p.buildDir, 'cover.jpg');
     fs.writeFileSync(coverFrame, await sess.frame('jpeg', 95));
-    await sess.page.evaluate(() => { const c = document.querySelector('.cap'); if (c) c.style.visibility = ''; });
+    await sess.page.evaluate(() => { document.getElementById('stage').classList.remove('thumb'); const c = document.querySelector('.cap'); if (c) c.style.visibility = ''; });
   };
   const ffFail = (err) => new UserError(`ffmpeg failed: ${err.trim().split('\n').slice(-8).join(' | ')}`, 'check that image files are valid PNG/JPEG/WebP');
   const encoder = (args) => {

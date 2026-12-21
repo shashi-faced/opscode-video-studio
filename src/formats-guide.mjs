@@ -20,6 +20,7 @@ export const STYLE_NOTES = {
   clay: '3D in soft plasticine: matte clay characters and places with fingerprint texture, no outlines; kids stories, cosy explainers',
   'low-poly': '3D with flat-shaded facets: low-poly characters, hills and trees; games, tech, nature, travel',
   madhubani: 'Mithila folk painting: paper, flat colours, double black outlines, pattern-filled figures in profile, a painted border; Ramayana, Mahabharata and Purana stories (format katha), Indian folk tales, festivals. Mythology figures and places: see format katha',
+  '3d-cartoon': 'the 3D Cartoon story style: outlined 3D characters with big expressive faces, a separate voice each, painted backdrops, automatic camera, name cards and coloured captions; any story (mythology, history, modern, kids), vertical by default. Call video_templates with look "3d-cartoon" for its own guide',
   isometric: '3/4-angle blocks (buildings, servers) on a platform with data flowing between them; how-it-works, systems, tech and logistics',
 };
 
