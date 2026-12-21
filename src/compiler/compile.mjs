@@ -18,7 +18,7 @@ import { stageLayout } from './backgrounds.mjs';
 import { escapeHtml } from '../timeline.mjs';
 import { KIND_INFO } from './characters.mjs';
 import { isToon } from '../toon/schema.mjs';
-import { toonPage, copyToonEngine } from '../toon/page.mjs';
+import { toonPage, copyToonEngine, toonEngineId } from '../toon/page.mjs';
 import { modelFor, propFor, loadSet } from '../assets/assets.mjs';
 const SCENERY = JSON.parse(fs.readFileSync(new URL('./scenery.json', import.meta.url), 'utf8'));
 
@@ -118,7 +118,7 @@ export function compile(storyboard, timeline, { baseDir, buildDir, progress = tr
     const THREE_SRC = path.resolve(path.dirname(createRequire(import.meta.url).resolve('three')), '..');
     for (const f of ['three.module.js', 'three.core.js']) fs.copyFileSync(path.join(THREE_SRC, 'build', f), path.join(threeDir, f));
     const files = toonOpts?.backdrops || {};
-    const spec = { width: stage.width, height: stage.height, chars: toon.chars, scenes: toon.plans, backdrops: toon.backdrops.map((b) => (files[b.key] && fs.existsSync(files[b.key]) ? { ...b, img: asset(files[b.key]).src } : b)) };
+    const spec = { engine: toonEngineId(), width: stage.width, height: stage.height, chars: toon.chars, scenes: toon.plans, backdrops: toon.backdrops.map((b) => (files[b.key] && fs.existsSync(files[b.key]) ? { ...b, img: asset(files[b.key]).src } : b)) };
     worldHead = `<script type="importmap">{"imports":{"three":"./assets/three/three.module.js"}}</script>`;
     worldBody = worldHtml(stage, spec, copyToonEngine(buildDir));
   } else if (has3d) {

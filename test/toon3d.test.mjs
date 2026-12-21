@@ -17,7 +17,7 @@ import { PLACE_NAMES } from '../src/compiler/toon3d/places.js';
 import { TOON_POSES, TOON_PLACES, TOON_SCENE, SHEET, positivePrompt } from '../src/toon/schema.mjs';
 import { toSpec, metrics } from '../src/toon/lib.mjs';
 import { direct, mouthEnvelope, addMouths, CARD, NARRATOR_COLOR } from '../src/toon/direct.mjs';
-import { toonPage } from '../src/toon/page.mjs';
+import { toonPage, toonEngineId } from '../src/toon/page.mjs';
 import { backdropList, paintSize } from '../src/toon/backdrops.mjs';
 import { isToonName } from '../src/toon/guide.mjs';
 
@@ -122,7 +122,9 @@ test('page renders in Chrome: figures move, mouths open, same time gives the sam
   const { prepare } = await import('../src/pipeline.mjs');
   const { openBuild } = await import('../src/render/browser.mjs');
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ovs-toon-')), 'sb.json'); fs.writeFileSync(f, JSON.stringify(story()));
-  const p = await prepare(f, { voice: 'skip' }), s = await openBuild(p.build.file, p.build.stage);
+  const p = await prepare(f, { voice: 'skip' });
+  assert.ok(fs.readFileSync(p.build.file, 'utf8').includes(`"engine":"${toonEngineId()}"`), 'a changed renderer changes the page, so cached segments are not reused');
+  const s = await openBuild(p.build.file, p.build.stage);
   try {
     const shot = async (ms) => { await s.seek(ms); return (await s.page.screenshot({ type: 'png' })).toString('base64'); };
     const a = await shot(900), b = await shot(5200), again = await shot(900);

@@ -1,5 +1,6 @@
 // "3D Cartoon" style (plan 20): the text layer (speaker chip, captions, name cards, title card, thumbnail words) and the
 // world spec for the page. The figures and backdrops are drawn by src/compiler/toon3d/world.js.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,6 +57,9 @@ export function toonPage(sb, timeline, opts = {}) {
   const used = new Map(); sb.scenes.forEach((s, i) => { if (d.plans[i]) { const k = backdropKey(s); if (!used.has(k)) used.set(k, { key: k, place: s.background || 'meadow', time: s.time || 'day', seed: s.backdrop || '' }); } });
   return { timeline: tl, plans: d.plans, chars: d.chars, cards: d.cards, html, thumb, coverAt, backdrops: [...used.values()], css: TOON_CSS };
 }
+
+/** Fingerprint of the renderer. It goes into the page, so finished segments and film shots are redrawn when the renderer changes. */
+export const toonEngineId = () => { const h = crypto.createHash('sha1'); for (const f of fs.readdirSync(ENGINE_DIR).sort()) h.update(f).update(fs.readFileSync(path.join(ENGINE_DIR, f))); return h.digest('hex').slice(0, 12); };
 
 /** Copy the renderer's modules into the build; returns the entry module's path. */
 export function copyToonEngine(buildDir) {
