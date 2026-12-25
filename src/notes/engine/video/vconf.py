@@ -108,10 +108,12 @@ def outro_say(k, nparts, page):
             sp = _spell_phone(o['phone'])
             s.append(('R3', f'हमारा मोबाइल नंबर है, {sp}। एक बार फिर, {sp}। नंबर स्क्रीन पर लिखा है।' if HI else f'Our mobile number is {sp}. Once again, {sp}. The number is on the screen.'))
     s.append(('L5 L6', o.get('subscribe') or (f'और हाँ, {CHANNEL} चैनल को सब्सक्राइब ज़रूर कीजिए, और बेल आइकन दबाइए। एक बार दोहरा लीजिए।' if HI else f'And do subscribe to {CHANNEL} and press the bell icon. Let us revise once.')))
-    rest = 'L7 L8 L9 L10' if k < nparts else 'L7 L8'
+    # the next-part list holds as many lines as it has names (1 to 3), so the ids follow the page
+    nxt = page['left'][-1][1] if k < nparts and page['left'][-1][0] == 'b' else []
+    rest = ' '.join(f'L{j}' for j in range(7, 8 + len(nxt))) if k < nparts else 'L7 L8'
     last = f'R{len(page["right"])}'
-    s.append((f'{rest} {last}', ('अगला भाग स्क्रीन पर है, ज़रूर देखिए।' if k < nparts else 'अगला टॉपिक कौन-सा चाहिए, कमेंट में बताइए। मेहनत करते रहिए, परीक्षा के लिए शुभकामनाएँ!') if HI else
-              ('The next part is on the screen, do watch it.' if k < nparts else 'Tell us in the comments which topic you want next. Keep working hard, all the best!')))
+    s.append((f'{rest} {last}', ((f'भाग {k + 1} में हम पढ़ेंगे, ' + ', '.join(_plain(x) for x in nxt) + '। अगला भाग स्क्रीन पर है, ज़रूर देखिए।') if k < nparts and nxt else 'अगला भाग स्क्रीन पर है, ज़रूर देखिए।' if k < nparts else 'अगला टॉपिक कौन-सा चाहिए, कमेंट में बताइए। मेहनत करते रहिए, परीक्षा के लिए शुभकामनाएँ!') if HI else
+              ((f'In part {k + 1} we study ' + ', '.join(_plain(x) for x in nxt) + '. The next part is on the screen, do watch it.') if k < nparts and nxt else 'The next part is on the screen, do watch it.' if k < nparts else 'Tell us in the comments which topic you want next. Keep working hard, all the best!')))
     return s
 
 def _voices():

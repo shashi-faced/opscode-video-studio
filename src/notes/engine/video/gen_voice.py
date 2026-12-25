@@ -37,11 +37,13 @@ def lines():
             if t: out[f'p{p:02d}_{k:02d}'] = t
     for i, (q, op, an, ex) in enumerate(MCQ, 1):
         q2 = SPEAK.get(q, q); a = op[an]
+        # the options are read after the question (video.json "read_options": false to leave them out)
+        ops = ' '.join(f"{L}, {SPEAK.get(o, o)}{'।' if HI else '.'}" for L, o in zip(('ए बी सी डी'.split() if HI else 'ABCD'), op)) if vconf.CFG.get('read_options', True) else ''
         if HI:
-            out[f'q{i:02d}_q'] = f'सवाल {i}। {q2}'
+            out[f'q{i:02d}_q'] = f'सवाल {i}। {q2}' + (f' {ops}' if ops else '')
             out[f'q{i:02d}_a'] = f"सही जवाब है, {'ए बी सी डी'.split()[an]}। {SPEAK.get(a, a)}। {SPEAK.get(ex, ex)}"
         else:
-            out[f'q{i:02d}_q'] = f'Question {i}. {q2}'
+            out[f'q{i:02d}_q'] = f'Question {i}. {q2}' + (f' {ops}' if ops else '')
             out[f'q{i:02d}_a'] = f"The right answer is option {'ABCD'[an]}. {SPEAK.get(a, a)}. {SPEAK.get(ex, ex)}"
     return out
 def sarvam(text, out):
