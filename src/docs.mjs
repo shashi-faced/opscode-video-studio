@@ -119,6 +119,7 @@ export function templatesDoc(type, platform, look, format) {
 
   out.push('\n## Video types (set "type"; it picks the scene recipe, theme and music)');
   for (const [k, r] of Object.entries(TYPE_RECIPES)) out.push(`- ${k}: ${r.label}. ${r.use} ${r.scenes}.`);
+  out.push('- notes-lecture: Handwritten notes lecture (theme). A pen writes notebook pages while a teacher voice explains; MCQs with a timer; parts ≤ 15 min. For study notes, exam lectures, "hand written notes explain/teach" videos. No storyboard: use video_notes_lecture (action guide first).');
   if (recipe) {
     out.push(`\n## Recipe for "${t}"`);
     out.push(`- Templates to use: ${recipe.templates.join(', ')}`);

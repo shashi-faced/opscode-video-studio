@@ -1,0 +1,53 @@
+@font-face{font-family:Kal;font-weight:400;src:url(assets/fonts/kalam-devanagari-400-normal.woff2);unicode-range:U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+25CC,U+A830-A839,U+A8E0-A8FB}
+@font-face{font-family:Kal;font-weight:700;src:url(assets/fonts/kalam-devanagari-700-normal.woff2);unicode-range:U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+25CC,U+A830-A839,U+A8E0-A8FB}
+@font-face{font-family:Kal;font-weight:400;src:url(assets/fonts/kalam-latin-400-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Kal;font-weight:700;src:url(assets/fonts/kalam-latin-700-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Cav;font-weight:700;src:url(assets/fonts/caveat-latin-700-normal.woff2)}
+@font-face{font-family:Four;font-weight:400;src:url(assets/fonts/Baloo2-600-latin.woff2);unicode-range:U+0031,U+0034,U+0035,U+0039;size-adjust:104%}
+@font-face{font-family:Four;font-weight:700;src:url(assets/fonts/Baloo2-800-latin.woff2);unicode-range:U+0031,U+0034,U+0035,U+0039;size-adjust:104%}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--L:34px;--fs:25px;--blue:#1a2c9c;--blk:#14141c;--red:#d9101c;--grn:#0d7a2c}
+html,body{width:1600px;height:900px;overflow:hidden;background:transparent}
+body{font-family:Four,Kal;font-size:var(--fs);line-height:var(--L);color:var(--blue);position:relative;-webkit-text-stroke:.35px currentColor}
+#rules,#fill,#fill2,#ink{position:absolute;left:0;top:0;width:1600px;height:900px;overflow:visible}
+#rules{z-index:0}#fill{z-index:1}#fill2{z-index:2}.pic{z-index:1!important}#dom{position:absolute;inset:0;z-index:3}#ink{z-index:4;pointer-events:none}
+.pic{position:absolute;z-index:2;mix-blend-mode:multiply}
+body.L-fill .w{color:transparent!important;-webkit-text-stroke-color:transparent!important}
+body.L-fill #ink,body.nor #rules{display:none}
+body.L-ink #fill,body.L-ink #fill2,body.L-ink #rules,body.L-ink .pic{display:none}
+.nb{white-space:nowrap;display:inline-block}
+.w{display:inline-block;white-space:nowrap}
+.r{color:var(--red)}.k{color:var(--blk);font-weight:700}.g{color:var(--grn);font-weight:700}.b{color:#0a56c8}
+.col{position:absolute}
+.blk{position:relative}
+.h{height:calc(var(--L)*2);display:flex;align-items:flex-end;padding-bottom:6px}
+.h .pill{display:inline-block;height:48px;line-height:52px;padding:0 24px 0 20px;font-size:29px;font-weight:700;color:var(--blk);white-space:nowrap}
+.blk.first.h{margin-top:-34px}
+.li{position:relative;padding-left:44px;transform-origin:0 50%}
+.li .mk{position:absolute;left:0;top:0;width:34px;height:var(--L)}
+.num{position:absolute;left:3px;top:0;width:30px;text-align:center;font-weight:700;color:var(--blk);font-size:22px}
+.note{margin:0 14px;padding:14px 22px 12px;color:var(--blk)}
+.note .t{font-weight:700;font-size:27px;color:#7a1fa0}
+.trick{margin:0 6px;padding:10px 20px 8px 84px;color:var(--blk)}
+.trick .t{font-weight:700;color:#b05800}
+.box{margin:0 18px;text-align:center;font-weight:700;color:var(--blk);font-size:26px;padding:0 12px}
+.imgb{display:flex;flex-direction:column;align-items:center}
+.cap{font-size:20px;line-height:26px;color:#444a5c;text-align:center}
+.flow .node{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--blk);line-height:30px;font-size:24px}
+.flow .lab{position:absolute;font-size:20px;line-height:22px;color:#6a2fa8;white-space:nowrap}
+table{border-collapse:collapse;table-layout:fixed}
+td,th{padding:7px 12px 1px;vertical-align:middle;text-align:left;line-height:31px}
+th{font-weight:700;color:var(--blk)}
+.abs{position:absolute}
+.ttl{font-weight:700;color:var(--blk);-webkit-text-stroke:1.1px currentColor;white-space:nowrap}
+.brand{font-weight:700;color:var(--blk);text-align:center;line-height:1.12}
+.pgno{font-weight:700;color:var(--blk);text-align:center;font-size:22px;line-height:40px;width:44px}
+.q{position:relative;padding-left:52px}
+.q .num{left:6px;width:36px;top:0;font-size:22px}
+.q .qt{color:var(--blk);font-weight:700}
+.q .op{display:grid;column-gap:14px}
+.a{position:relative;padding-left:104px}
+.a .num{left:4px;width:36px}
+.a .an{position:absolute;left:54px;top:0;color:var(--red);font-weight:700}
+.fig{position:relative}
+.flab{position:absolute;font-weight:700}

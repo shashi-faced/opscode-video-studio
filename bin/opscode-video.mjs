@@ -222,8 +222,8 @@ async function main() {
         const r = await runTool(name, params, { cwd: flags.cwd || process.cwd(), onProgress: progress });
         // --image-path: return the image as a file path instead of inline base64, so
         // hosts with output limits (the Opscode app keeps 64 KB) get a small result line.
-        if (flags['image-path']) return done({ ok: r.ok, text: r.text, imageFile: r.imageFile, videoFile: r.videoFile, data: r.data }, 0);
-        return done({ ok: r.ok, text: r.text, image: r.image, data: r.data }, 0);
+        if (flags['image-path']) return done({ ok: r.ok, text: r.text, imageFile: r.imageFile, videoFile: r.videoFile, data: r.data, ...(r.files ? { files: r.files } : {}) }, 0);
+        return done({ ok: r.ok, text: r.text, image: r.image, data: r.data, ...(r.files ? { files: r.files } : {}) }, 0);
       }
       case undefined: case 'help': case '--help': case '-h':
         process.stdout.write(HELP + '\n');

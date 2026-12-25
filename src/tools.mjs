@@ -21,6 +21,7 @@ import { videoToGif } from './edit/gif.mjs';
 import { inspectMedia } from './edit/ffmpegCore.mjs';
 import { validateFilmFile, isFilm } from './film/film.mjs';
 import { loadStoryboard } from './schema/validate.mjs';
+import { NOTES_LECTURE_DEF, notesLecture } from './notesLecture.mjs';
 
 // scenes[3] is scene number 4 for video_storyboard set_scene: say both.
 const scenePath = (p) => String(p || '').replace(/^scenes\[(\d+)\]/, (m, n) => `${m} (scene ${+n + 1})`);
@@ -34,6 +35,7 @@ const needFile = (p) => {
 const imageData = (file) => fs.existsSync(file) ? `data:image/jpeg;base64,${fs.readFileSync(file).toString('base64')}` : undefined;
 
 export const TOOL_DEFS = [
+  NOTES_LECTURE_DEF,
   { name: 'video_templates', description: 'Get the storyboard reference for one kind of video: its scene recipe, templates, fields, characters, voices and a complete example. Call once before writing a storyboard.', parameters: { type: 'object', properties: { type: { type: 'string', enum: ['ad', 'demo', 'explainer', 'story', 'reel', 'howto', 'greeting', 'announcement'], description: 'kind of video: ad, demo (app walkthrough), explainer (teach an idea), story (kids story / cartoon with characters), reel (short vertical), howto (steps), greeting (festival or birthday wishes), announcement' }, platform: { type: 'string', enum: ['youtube', 'youtube-short', 'insta-reel', 'insta-post', 'insta-story', 'whatsapp-status', 'tiktok', 'square', 'linkedin'], description: 'where the video will be posted (optional)' }, look: { type: 'string', enum: ['2d', '3d', '3d-cartoon', 'stickman'], description: '3d-cartoon when the user says "3D cartoon" (outlined toon characters, painted backdrops, story videos); 3d for a 3D cartoon (adds the 3D guide); stickman for hand-drawn stick figures in an art style (adds the stickman guide: styles, faces, props)' }, format: { type: 'string', enum: ['countdown', 'facts', 'myth', 'quiz', 'poll', 'chat', 'post', 'beforeafter', 'data', 'documentary', 'news'], description: 'how the video is told: countdown (Top N), facts (rapid-fire), myth (myth vs truth), quiz, poll (would you rather), chat (chat story), post (post story / POV), beforeafter (before and after), data (charts), documentary (map and timeline), news (news update). Adds its recipe and example' } }, required: [] } },
   { name: 'video_validate', description: 'Validate a storyboard JSON file. Returns errors, each with an exact fix.', parameters: { type: 'object', properties: { storyboard: { type: 'string', description: 'path to storyboard.json' } }, required: ['storyboard'] } },
   { name: 'video_preview', description: 'Build the video without rendering and run layout checks. Returns problems with fixes and a contact sheet image of every scene. Run before video_render.', parameters: { type: 'object', properties: { storyboard: { type: 'string', description: 'path to storyboard.json' } }, required: ['storyboard'] } },
@@ -204,6 +206,7 @@ async function speechAssets(act, set, onProgress) {
 
 export async function runTool(name, params = {}, { cwd = process.cwd(), onProgress = () => {} } = {}) {
   if (isHfTool(name)) return runHfTool(name, params, { cwd, onProgress });
+  if (name === 'video_notes_lecture') return notesLecture(params, { cwd, onProgress });
   if (name === 'video_voices') { const { runVoicesTool } = await import('./audio/voices-tool.mjs'); return runVoicesTool(params, { cwd }); }
   const abs = (p) => (p ? path.resolve(cwd, String(p)) : p);
   switch (name) {
