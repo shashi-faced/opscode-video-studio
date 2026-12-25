@@ -134,6 +134,17 @@ The plan for richer assets, lip-sync and camera work is in [plans/12-3d](plans/1
   - SDXL-Turbo has its own licence from Stability AI; check it before commercial use.
 - **Thumbnail:** `"thumbnail": { "headline", "line2", "tag" }` puts big words on a rendered frame and writes `-thumbnail.jpg`.
 
+## News explainer theme (Trend Topic style)
+
+Faceless Hindi news-explainer Shorts (1080×1920, under 180 s) in the two looks of the Trend Topic channel, with the tool `video_news_explainer` (no storyboard). Design: [plans/21-news-explainer.md](plans/21-news-explainer.md).
+
+- **casefile** (default): a paper collage with a flying camera and red thread, halftone leader cut-outs, stamps, torn slips, big numbers, word-synced captions, chapter folders, a talking "आम वोटर" cartoon, Sarvam kavya (narrator) + rohan (voter), sampled-instrument music. **infographic**: the old navy cards look with one narrator (shubh) and a string pad.
+- The model writes an `episode.json` (lines, scenes of item rows, cues on spoken words such as `"b1:अयोध्या+0.2"`, end card, thumbnail); `check` enforces the channel's rules: under 180 s, at most 3 leader statements, at least 2 news sources, a disclaimer end card, leader photos on the thumbnail, and every cue's word really in its line.
+- Steps: `guide` → `write` → `check` → `cutout` (leader photo → halftone cut-out) → `preview` (`draft: true` before voices) → `voices` → `start` (background: music, render with at most 4 workers, thumbnail, youtube.txt) → `status`. Episodes live in `~/Documents/Trend Topic/<name>/` (`OPSCODE_NEWS_DIR`).
+- The Sarvam key is read only from `~/.config/sarvam/key` and never printed. Voices are cached by text; `reuse_from` takes identical lines from older episodes, so a re-make costs no credit.
+- Needs Python with numpy and scipy, `rembg` + `opencv-python` for cut-outs, `tinysoundfont` (action `doctor` with `install: true` puts it in the agent home) and a General MIDI soundfont (`sudo apt install timgm6mb-soundfont`), and the HyperFrames runtime (`hyperframes_project` action `init`).
+- The engine in `src/news/engine/` is the channel's own; after changing it run `node scripts/sync-news-engine.mjs`. Examples: [teen_chaal.json](src/news/examples/teen_chaal.json) (Ep 12, whole), [teen_chaal_short.json](src/news/examples/teen_chaal_short.json).
+
 ## Long videos (films)
 
 For anything longer than about 2 minutes, write a **film** instead of a storyboard: the same top fields plus `sequences`, each a list of short **shots** (a shot is a normal scene of 3–8 s, with an optional `id`).

@@ -120,6 +120,7 @@ export function templatesDoc(type, platform, look, format) {
   out.push('\n## Video types (set "type"; it picks the scene recipe, theme and music)');
   for (const [k, r] of Object.entries(TYPE_RECIPES)) out.push(`- ${k}: ${r.label}. ${r.use} ${r.scenes}.`);
   out.push('- notes-lecture: Handwritten notes lecture (theme). A pen writes notebook pages while a teacher voice explains; MCQs with a timer; parts ≤ 15 min. For study notes, exam lectures, "hand written notes explain/teach" videos. No storyboard: use video_notes_lecture (action guide first).');
+  out.push('- news-explainer: News explainer (theme, the Trend Topic style). A faceless Hindi news Short (1080×1920, under 180 s): paper "case file" collage with leader cut-outs, stamps, a talking voter and two Sarvam voices (default), or the old navy infographic look with one narrator. Neutral, with a disclaimer. For news explainers, "Trend Topic video", politics/economy/current-affairs Shorts. No storyboard: use video_news_explainer (action guide first).');
   if (recipe) {
     out.push(`\n## Recipe for "${t}"`);
     out.push(`- Templates to use: ${recipe.templates.join(', ')}`);
