@@ -95,7 +95,7 @@ Questions ≤ 70 characters, options ≤ 22 characters for two columns of option
 ## 6. Lecture video <!-- video -->
 
 notes_video turns the same pages into a YouTube lecture (1920 × 1080, 30 fps): every block is written by pen while the voice
-explains it, the camera moves to what is being written, MCQs get a 5-second timer and the right option is circled with
+explains it, the camera moves to what is being written, MCQs are read out with their four options (`"read_options": false` in video.json to skip them), get a 5-second timer, and the right option is circled with
 its explanation, there is a chapter strip at the bottom and an end page with "write your score, like, share, contact, subscribe".
 
 Narration: give a page `"say": [[blocks, text], …]` to choose exactly what is said while which blocks are written.
